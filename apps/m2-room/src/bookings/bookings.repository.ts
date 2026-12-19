@@ -1,13 +1,42 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { type ApprovalDecision, applyDecision } from "./booking-status";
 import type { BookingInput } from "./booking-validation";
 
 export class BookingConflict extends Error {}
 export class BookingWriteUnavailable extends Error {}
+export class BookingDecisionConflict extends Error {}
+export class BookingNotFound extends Error {}
 
 @Injectable()
 export class BookingsRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  async recordDecision(
+    bookingId: string,
+    level: number,
+    approverId: string,
+    decision: ApprovalDecision,
+    comment?: string,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const booking = await tx.roomBooking.findUnique({ where: { id: bookingId } });
+      if (!booking) throw new BookingNotFound("booking not found");
+      if (booking.status !== "PENDING" || booking.currentLevel !== level) {
+        throw new BookingDecisionConflict("approval level has changed");
+      }
+      const next = applyDecision(booking, decision);
+      const updated = await tx.roomBooking.updateMany({
+        where: { id: bookingId, status: "PENDING", currentLevel: level },
+        data: { status: next.status, currentLevel: next.currentLevel },
+      });
+      if (updated.count !== 1) throw new BookingDecisionConflict("approval level has changed");
+      await tx.approvalRecord.create({
+        data: { bookingId, level, approverId, decision, comment },
+      });
+      return { ...booking, ...next };
+    });
+  }
 
   /** Check and insert in one serializable transaction. Retry serialization conflicts. */
   async create(input: BookingInput, applicantId: string, requiredLevels: number, expiresAt: Date) {
