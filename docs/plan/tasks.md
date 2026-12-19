@@ -18,7 +18,7 @@
 | TASK-014 | M1 主数据管理端（自习室/座位 CRUD） | REQ-M1-02、REQ-D2-01 | 模块组 1 | TASK-040 | 待领 |
 | TASK-015 | M1 内部接口：block / release（幂等） | REQ-X-01、REQ-X-02、REQ-X-03 | 模块组 1 | TASK-010 | 待领 |
 | TASK-020 | M2 AI 需求细化会话并更新 `requirements/m2.md` | REQ-M2-* | 模块组 2 | — | 待领 |
-| TASK-021 | M2 申请提交与权限门槛 | REQ-M2-01、02 | 模块组 2 | TASK-020 | 待领 |
+| TASK-021 | M2 申请提交与权限门槛 | REQ-M2-01、02 | 模块组 2 | TASK-020 | 评审中 |
 | TASK-022 | M2 多级审批接口与审批记录 | REQ-M2-03 | 模块组 2 | TASK-021 | 待领 |
 | TASK-023 | M2 超时撤销定时任务 | REQ-M2-04 | 模块组 2 | TASK-022 | 待领 |
 | TASK-024 | M2 → M1 写回（调用 TASK-015） | REQ-X-02 | 模块组 2 | TASK-015、TASK-022 | 待领 |
