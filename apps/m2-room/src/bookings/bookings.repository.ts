@@ -1,0 +1,43 @@
+import { Injectable } from "@nestjs/common";
+import { PrismaService } from "../prisma/prisma.service";
+import type { BookingInput } from "./booking-validation";
+
+export class BookingConflict extends Error {}
+export class BookingWriteUnavailable extends Error {}
+
+@Injectable()
+export class BookingsRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** Check and insert in one serializable transaction. Retry serialization conflicts. */
+  async create(input: BookingInput, applicantId: string, requiredLevels: number, expiresAt: Date) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.prisma.$transaction(
+          async (tx) => {
+            const existing = await tx.roomBooking.findFirst({
+              where: {
+                roomId: input.roomId,
+                status: { in: ["PENDING", "APPROVED"] },
+                from: { lt: input.to },
+                to: { gt: input.from },
+              },
+              select: { id: true },
+            });
+            if (existing) throw new BookingConflict("room booking overlaps");
+            return tx.roomBooking.create({
+              data: { ...input, applicantId, requiredLevels, expiresAt },
+            });
+          },
+          { isolationLevel: "Serializable" },
+        );
+      } catch (error) {
+        const retryable =
+          typeof error === "object" && error !== null && "code" in error && error.code === "P2034";
+        if (!retryable) throw error;
+        if (attempt >= 2)
+          throw new BookingWriteUnavailable("booking transaction retry limit reached");
+      }
+    }
+  }
+}
