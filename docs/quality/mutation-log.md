@@ -100,3 +100,12 @@ Stryker 报告留在各包的 `reports/mutation/`，不纳入版本管理。
 | contracts | 58 / 20 / 0 | 74.36% | 新增 `RoomLookupV2` 及容量一致性校验；新增的 3 个变异均被契约测试杀死，存活仍为既有的 M1 时间窗口校验文案与 envelope 分支。 |
 | M1 | 302 / 39 / 34 | 80.53%（覆盖 88.56%） | `rooms.service.ts` 为 95.12%；`lookup` 的返回字段变异均被杀死，单次快照查询由单测调用检查与数据库集成测试覆盖，存活的是异常文案。其余既有测试债不变。 |
 | M2 | 169 / 42 / 9 | 76.82%（覆盖 80.09%） | `http-room-lookup.ts` 为 62.96%（覆盖 73.91%）；缺少预约字段的响应被新增测试拒绝，存活与无覆盖集中在 HTTP 适配器的既有错误分支和配置分支。其余变更新增自并行合入的 M2 审批功能。 |
+
+## 2026-12-20 · TASK-042 通知后台与收件箱（评审前）
+
+命令：`pnpm --filter @campus/contracts mutation`、`pnpm --filter @campus/platform mutation`。
+
+| 包 | 杀死 / 存活 / 无覆盖 | 得分 | 说明 |
+|---|---|---|---|
+| contracts | 69 / 20 / 0 | 77.53% | 新增 `notifications.ts` 为 100%；新增的模板、去重、字段和长度约束变异均被契约测试杀死，存活仍为既有的 M1 时间窗口文案。 |
+| platform | 65 / 1 / 1 | 97.01%（覆盖 98.48%） | 新增 `notification-templates.ts` 与 `notifications.service.ts` 均为 100%；剩余存活和未覆盖来自既有 `auth.service.ts` 的默认期限与配置分支。 |
