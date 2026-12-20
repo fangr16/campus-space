@@ -8,9 +8,12 @@ import {
 import { BookingInputSchema, roomValidationError } from "./booking-validation";
 import {
   BookingConflict,
+  BookingDecisionConflict,
+  BookingNotFound,
   BookingsRepository,
   BookingWriteUnavailable,
 } from "./bookings.repository";
+import { DecisionInputSchema } from "./decision-input";
 import { RoomLookupPort } from "./room-lookup.port";
 
 @Injectable()
@@ -44,5 +47,42 @@ export class BookingsService {
       }
       throw error;
     }
+  }
+
+  /** REQ-M2-03: one approver decides at the current level; own bookings are rejected (409). */
+  async decide(id: string, body: unknown, approverId: string) {
+    const parsed = DecisionInputSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException("invalid decision input");
+    const { decision, comment } = parsed.data;
+    const booking = await this.bookings.findById(id);
+    if (!booking) throw new NotFoundException("booking not found");
+    if (booking.applicantId === approverId) {
+      throw new ConflictException("approver cannot decide their own booking");
+    }
+    try {
+      return await this.bookings.recordDecision(
+        id,
+        booking.currentLevel,
+        approverId,
+        decision,
+        comment,
+      );
+    } catch (error) {
+      if (error instanceof BookingNotFound) throw new NotFoundException("booking not found");
+      if (error instanceof BookingDecisionConflict) {
+        throw new ConflictException("booking can no longer be decided at this level");
+      }
+      throw error;
+    }
+  }
+
+  /** REQ-M2-05: the applicant sees only their own bookings. */
+  async listMine(applicantId: string) {
+    return this.bookings.findMine(applicantId);
+  }
+
+  /** Approvers see pending bookings excluding their own. */
+  async listPending(approverId: string) {
+    return this.bookings.findPendingApprovals(approverId);
   }
 }

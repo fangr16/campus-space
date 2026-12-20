@@ -69,4 +69,24 @@ export class BookingsRepository {
       }
     }
   }
+
+  async findById(id: string) {
+    return this.prisma.roomBooking.findUnique({ where: { id } });
+  }
+
+  /** REQ-M2-05: only the applicant's own bookings, newest first. */
+  async findMine(applicantId: string) {
+    return this.prisma.roomBooking.findMany({
+      where: { applicantId },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+
+  /** Pending bookings excluding the approver's own (self-decision is rejected at write time). */
+  async findPendingApprovals(approverId: string) {
+    return this.prisma.roomBooking.findMany({
+      where: { status: "PENDING", NOT: { applicantId: approverId } },
+      orderBy: { createdAt: "asc" },
+    });
+  }
 }
