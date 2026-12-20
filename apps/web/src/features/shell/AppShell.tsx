@@ -1,6 +1,9 @@
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "antd";
 import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router";
 import { authStore, useSession } from "../../lib/app-context";
+import { fetchNotifications, notificationQueryKey } from "../notifications/api";
+import { unreadBadgeText } from "../notifications/notifications.model";
 import { VersionBar } from "./VersionBar";
 
 const NAV = [
@@ -16,7 +19,13 @@ const NAV = [
 export function AppShell() {
   const session = useSession();
   const location = useLocation();
+  const inbox = useQuery({
+    queryKey: notificationQueryKey(session?.user.sub ?? "anonymous"),
+    queryFn: fetchNotifications,
+    enabled: Boolean(session),
+  });
   if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  const unreadLabel = unreadBadgeText(inbox.data?.unreadCount ?? 0);
 
   return (
     <div className="shell">
@@ -34,6 +43,21 @@ export function AppShell() {
               {item.label}
             </NavLink>
           ))}
+          <NavLink to="/notifications">
+            <span aria-hidden="true" className="shell__nav-module">
+              D ·{" "}
+            </span>
+            消息中心
+            {unreadLabel ? (
+              <span
+                className="shell__unread"
+                role="status"
+                aria-label={`${unreadLabel} 条未读消息`}
+              >
+                {unreadLabel}
+              </span>
+            ) : null}
+          </NavLink>
         </nav>
         <span className="shell__session">
           <span className="shell__user">
