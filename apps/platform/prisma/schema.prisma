@@ -13,15 +13,16 @@ datasource db {
 
 /// Account that can sign in. departmentId scopes department-only rooms (REQ-M1-02).
 model User {
-  id           String     @id @default(cuid())
-  username     String     @unique
-  passwordHash String
-  displayName  String
-  departmentId String?
-  isActive     Boolean    @default(true)
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
-  roles        UserRole[]
+  id            String         @id @default(cuid())
+  username      String         @unique
+  passwordHash  String
+  displayName   String
+  departmentId  String?
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  roles         UserRole[]
+  notifications Notification[]
 
   @@map("users")
 }
@@ -66,4 +67,21 @@ model RolePermission {
 
   @@id([roleId, permissionId])
   @@map("role_permissions")
+}
+
+/// One inbox entry for one recipient. The unique pair makes event delivery idempotent.
+model Notification {
+  id          String    @id @default(cuid())
+  recipientId String
+  template    String
+  eventKey    String
+  title       String
+  body        String
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+  recipient   User      @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@unique([recipientId, eventKey])
+  @@index([recipientId, createdAt])
+  @@map("notifications")
 }
