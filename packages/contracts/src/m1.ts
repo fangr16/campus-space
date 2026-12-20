@@ -184,6 +184,9 @@ export const RoomLookupV2Schema = RoomLookupSchema.extend({
   seatCount: z.number().int().nonnegative(),
   openFrom: ClockTimeSchema,
   openTo: ClockTimeSchema,
+}).refine((room) => room.seatCount === room.seatIds.length, {
+  message: "seatCount must match seatIds length",
+  path: ["seatCount"],
 });
 export type RoomLookupV2 = z.infer<typeof RoomLookupV2Schema>;
 

@@ -30,6 +30,9 @@ describe("room lookup contracts", () => {
       openTo: room.openTo,
     };
     expect(RoomLookupV2Schema.safeParse(missingOpenFrom).success).toBe(false);
+    expect(
+      RoomLookupV2Schema.safeParse({ ...room, seatCount: room.seatIds.length + 1 }).success,
+    ).toBe(false);
     expect(RoomLookupV2Schema.safeParse({ ...room, seatCount: -1 }).success).toBe(false);
     expect(RoomLookupV2Schema.safeParse({ ...room, openFrom: "8:00" }).success).toBe(false);
   });
