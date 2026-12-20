@@ -50,5 +50,6 @@ Related: REQ-xx / TASK-xx / 其他 ADR
 | ADR-0015 | [M3 向 M1 写回座位下架的触发与失败补偿](implemented/2026-11-21-m3-m1-writeback.md) | implemented |
 | ADR-0013 | [M3 SLA 超时升级的幂等与通知边界](implemented/2026-11-21-m3-sla-escalation.md) | implemented |
 | ADR-0016 | [房间内部查询以新增 V2 契约补齐预约校验字段](implemented/2026-12-20-room-lookup-v2-contract.md) | implemented |
+| ADR-0017 | [站内通知采用固定模板与数据库幂等投递](implemented/2026-12-20-notification-idempotency.md) | implemented |
 
 > ADR-0002 到 0006 是组长在搭建 base repo 时做的启动决策，已随仓库落地，因此直接记为 implemented。任何组员可以提出新的 ADR 取代它们。

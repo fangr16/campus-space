@@ -2,6 +2,7 @@ import { AuthModule, authOptionsFromEnv } from "@campus/auth";
 import { CommonModule } from "@campus/nest-common";
 import { Module } from "@nestjs/common";
 import { PlatformAuthModule } from "./auth/auth.module";
+import { NotificationsModule } from "./notifications/notifications.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { PrismaService } from "./prisma/prisma.service";
 import { UsersModule } from "./users/users.module";
@@ -26,6 +27,7 @@ export function createAppModule(options = authOptionsFromEnv()) {
       AuthModule.forRoot(options),
       UsersModule,
       PlatformAuthModule,
+      NotificationsModule,
     ],
   })
   class AppModule {}
