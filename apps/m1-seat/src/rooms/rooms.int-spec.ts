@@ -22,6 +22,7 @@ const token = (roles: Role[], departmentId: string | null) =>
 let app: INestApplication;
 let libRoomId: string;
 let csRoomId: string;
+let inactiveRoomId: string;
 let libSeatIds: Record<string, string>;
 const seatId = (code: string): string => {
   const id = libSeatIds[code];
@@ -79,7 +80,7 @@ beforeAll(async () => {
       seats: { create: [{ code: "01", x: 2, y: 2 }] },
     },
   });
-  await prisma.room.create({
+  const inactive = await prisma.room.create({
     data: {
       code: "OLD-1",
       name: "已注销",
@@ -92,6 +93,7 @@ beforeAll(async () => {
   });
   libRoomId = lib.id;
   csRoomId = cs.id;
+  inactiveRoomId = inactive.id;
   const libSeats = await prisma.seat.findMany({ where: { roomId: lib.id } });
   libSeatIds = Object.fromEntries(libSeats.map((s) => [s.code, s.id]));
 });
@@ -145,7 +147,7 @@ describe("GET /api/m1/rooms", () => {
 });
 
 describe("GET /api/m1/rooms/internal/:id/lookup", () => {
-  it("requires the internal token and returns only active seat ids", async () => {
+  it("requires the internal token and returns complete active room details", async () => {
     await request(app.getHttpServer())
       .get(`/api/m1/rooms/internal/${libRoomId}/lookup`)
       .expect(401);
@@ -155,12 +157,23 @@ describe("GET /api/m1/rooms/internal/:id/lookup", () => {
       .expect(200);
     const prisma = app.get(PrismaService);
     const seats = await prisma.seat.findMany({ where: { roomId: libRoomId, isActive: true } });
-    expect(res.body.data).toEqual({ id: libRoomId, seatIds: seats.map((s) => s.id) });
+    expect(res.body.data).toEqual({
+      id: libRoomId,
+      seatIds: seats.map((s) => s.id),
+      isActive: true,
+      seatCount: 2,
+      openFrom: "07:00",
+      openTo: "22:30",
+    });
   });
 
-  it("rejects an unknown room", async () => {
+  it("rejects unknown and inactive rooms", async () => {
     await request(app.getHttpServer())
       .get("/api/m1/rooms/internal/missing/lookup")
+      .set("x-internal-token", options.internalToken)
+      .expect(404);
+    await request(app.getHttpServer())
+      .get(`/api/m1/rooms/internal/${inactiveRoomId}/lookup`)
       .set("x-internal-token", options.internalToken)
       .expect(404);
   });

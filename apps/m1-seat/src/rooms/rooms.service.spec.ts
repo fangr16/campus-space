@@ -38,6 +38,18 @@ function serviceWith(rooms: RoomDto[]) {
   const repo = {
     findRooms: vi.fn(async () => rooms),
     findRoomById: vi.fn(async (id: string) => rooms.find((r) => r.id === id) ?? null),
+    findRoomLookup: vi.fn(async (id: string) => {
+      const room = rooms.find((r) => r.id === id);
+      if (!room) return null;
+      return {
+        id: room.id,
+        seatIds: ["a", "b"],
+        isActive: room.isActive,
+        seatCount: 2,
+        openFrom: room.openFrom,
+        openTo: room.openTo,
+      };
+    }),
     findSeats: vi.fn(async (roomId: string) => [
       { id: "a", roomId, code: "01", x: 2, y: 2, hasPowerOutlet: false, isActive: true },
       { id: "b", roomId, code: "02", x: 6, y: 2, hasPowerOutlet: false, isActive: true },
@@ -142,5 +154,27 @@ describe("RoomsService.listSeats", () => {
       NotFoundException,
     );
     expect(repo.findSeats).not.toHaveBeenCalled();
+  });
+});
+
+describe("RoomsService.lookup", () => {
+  it("returns active room details and the active seats for booking validation", async () => {
+    const { service, repo } = serviceWith([csRoom]);
+    await expect(service.lookup("r-cs")).resolves.toEqual({
+      id: "r-cs",
+      seatIds: ["a", "b"],
+      isActive: true,
+      seatCount: 2,
+      openFrom: "08:00",
+      openTo: "21:30",
+    });
+    expect(repo.findRoomLookup).toHaveBeenCalledWith("r-cs");
+    expect(repo.findRoomById).not.toHaveBeenCalled();
+    expect(repo.findSeats).not.toHaveBeenCalled();
+  });
+
+  it("reports an unknown room as not found", async () => {
+    const { service } = serviceWith([csRoom]);
+    await expect(service.lookup("nope")).rejects.toBeInstanceOf(NotFoundException);
   });
 });

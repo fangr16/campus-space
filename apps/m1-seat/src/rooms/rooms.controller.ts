@@ -2,7 +2,7 @@ import { CurrentUser, Internal } from "@campus/auth";
 import {
   type JwtPayload,
   type RoomDto,
-  type RoomLookup,
+  type RoomLookupV2,
   type RoomQuery,
   RoomQuerySchema,
   type RoomSeatsResponse,
@@ -21,7 +21,7 @@ export class RoomsController {
   /** Internal master-data lookup for M2/M3; never trusts a caller-supplied user. */
   @Internal()
   @Get("internal/:id/lookup")
-  lookup(@Param("id") id: string): Promise<RoomLookup> {
+  lookup(@Param("id") id: string): Promise<RoomLookupV2> {
     return this.rooms.lookup(id);
   }
 

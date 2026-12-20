@@ -174,6 +174,22 @@ export const RoomLookupSchema = z.object({
 });
 export type RoomLookup = z.infer<typeof RoomLookupSchema>;
 
+/**
+ * Versioned internal room lookup for consumers that validate a booking (REQ-D2-02,
+ * REQ-M2-02). Extends v1 additively so existing consumers can keep reading the original
+ * fields while booking validation receives the active room's capacity and opening hours.
+ */
+export const RoomLookupV2Schema = RoomLookupSchema.extend({
+  isActive: z.boolean(),
+  seatCount: z.number().int().nonnegative(),
+  openFrom: ClockTimeSchema,
+  openTo: ClockTimeSchema,
+}).refine((room) => room.seatCount === room.seatIds.length, {
+  message: "seatCount must match seatIds length",
+  path: ["seatCount"],
+});
+export type RoomLookupV2 = z.infer<typeof RoomLookupV2Schema>;
+
 /* ----------------------------------------------------------------------------------------- */
 /* Reservations (REQ-M1-04)                                                                   */
 /* ----------------------------------------------------------------------------------------- */

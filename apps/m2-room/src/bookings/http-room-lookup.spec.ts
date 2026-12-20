@@ -29,8 +29,9 @@ describe("HttpRoomLookup", () => {
   it("queries M1 with the internal token and returns the room", async () => {
     const room = {
       id: "room-1",
+      seatIds: ["seat-1", "seat-2"],
       isActive: true,
-      seatCount: 40,
+      seatCount: 2,
       openFrom: "08:00",
       openTo: "22:00",
     };
@@ -48,6 +49,17 @@ describe("HttpRoomLookup", () => {
     respond(404, { success: false });
 
     await expect(new HttpRoomLookup(auth).findRoom("missing")).resolves.toBeNull();
+  });
+
+  it("rejects a room response without booking validation fields", async () => {
+    respond(200, {
+      success: true,
+      data: { id: "room-1", seatIds: ["seat-1"] },
+    });
+
+    await expect(new HttpRoomLookup(auth).findRoom("room-1")).rejects.toBeInstanceOf(
+      BadGatewayException,
+    );
   });
 
   it("propagates an upstream failure", async () => {
