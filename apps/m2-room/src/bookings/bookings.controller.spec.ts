@@ -28,3 +28,29 @@ describe("BookingsController", () => {
     expect(roles).toEqual([Role.APPROVER, Role.ROOM_MANAGER, Role.ADMIN]);
   });
 });
+
+describe("BookingsController approval routes", () => {
+  const reflector = new Reflector();
+
+  it("restricts decisions to approver and admin (REQ-M2-03)", () => {
+    expect(reflector.get(ROLES_KEY, BookingsController.prototype.decide)).toEqual([
+      Role.APPROVER,
+      Role.ADMIN,
+    ]);
+  });
+
+  it("restricts pending-approvals to approver and admin", () => {
+    expect(reflector.get(ROLES_KEY, BookingsController.prototype.pendingApprovals)).toEqual([
+      Role.APPROVER,
+      Role.ADMIN,
+    ]);
+  });
+
+  it("restricts mine to booking creators (REQ-M2-05)", () => {
+    expect(reflector.get(ROLES_KEY, BookingsController.prototype.mine)).toEqual([
+      Role.APPROVER,
+      Role.ROOM_MANAGER,
+      Role.ADMIN,
+    ]);
+  });
+});
