@@ -144,3 +144,22 @@ describe("RoomsService.listSeats", () => {
     expect(repo.findSeats).not.toHaveBeenCalled();
   });
 });
+
+describe("RoomsService.lookup", () => {
+  it("returns active room details and the active seats for booking validation", async () => {
+    const { service } = serviceWith([csRoom]);
+    await expect(service.lookup("r-cs")).resolves.toEqual({
+      id: "r-cs",
+      seatIds: ["a", "b"],
+      isActive: true,
+      seatCount: 2,
+      openFrom: "08:00",
+      openTo: "21:30",
+    });
+  });
+
+  it("reports an unknown room as not found", async () => {
+    const { service } = serviceWith([csRoom]);
+    await expect(service.lookup("nope")).rejects.toBeInstanceOf(NotFoundException);
+  });
+});

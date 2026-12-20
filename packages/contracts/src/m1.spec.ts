@@ -1,5 +1,43 @@
 import { describe, expect, it } from "vitest";
-import { ClockTimeSchema, RoomQuerySchema, SeatQuerySchema } from "./m1";
+import {
+  ClockTimeSchema,
+  RoomLookupSchema,
+  RoomLookupV2Schema,
+  RoomQuerySchema,
+  SeatQuerySchema,
+} from "./m1";
+
+describe("room lookup contracts", () => {
+  const room = {
+    id: "room-1",
+    seatIds: ["seat-1", "seat-2"],
+    isActive: true,
+    seatCount: 2,
+    openFrom: "08:00",
+    openTo: "22:00",
+  };
+
+  it("accepts complete versioned room details for booking validation", () => {
+    expect(RoomLookupV2Schema.parse(room)).toEqual(room);
+  });
+
+  it("rejects an incomplete or invalid versioned lookup", () => {
+    const missingOpenFrom = {
+      id: room.id,
+      seatIds: room.seatIds,
+      isActive: room.isActive,
+      seatCount: room.seatCount,
+      openTo: room.openTo,
+    };
+    expect(RoomLookupV2Schema.safeParse(missingOpenFrom).success).toBe(false);
+    expect(RoomLookupV2Schema.safeParse({ ...room, seatCount: -1 }).success).toBe(false);
+    expect(RoomLookupV2Schema.safeParse({ ...room, openFrom: "8:00" }).success).toBe(false);
+  });
+
+  it("lets original consumers parse versioned responses and ignore extra fields", () => {
+    expect(RoomLookupSchema.parse(room)).toEqual({ id: room.id, seatIds: room.seatIds });
+  });
+});
 
 describe("SeatQuerySchema", () => {
   it.each([

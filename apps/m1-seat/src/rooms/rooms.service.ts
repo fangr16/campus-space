@@ -1,7 +1,7 @@
 import type {
   JwtPayload,
   RoomDto,
-  RoomLookup,
+  RoomLookupV2,
   RoomQuery,
   RoomSeatsResponse,
   SeatQuery,
@@ -21,11 +21,18 @@ import { withDerivedPower } from "./seat-power";
 export class RoomsService {
   constructor(private readonly rooms: RoomsRepository) {}
 
-  async lookup(roomId: string): Promise<RoomLookup> {
+  async lookup(roomId: string): Promise<RoomLookupV2> {
     const room = await this.rooms.findRoomById(roomId);
     if (!room) throw new NotFoundException("room not found");
     const seats = await this.rooms.findSeats(roomId);
-    return { id: room.id, seatIds: seats.map((seat) => seat.id) };
+    return {
+      id: room.id,
+      seatIds: seats.map((seat) => seat.id),
+      isActive: room.isActive,
+      seatCount: seats.length,
+      openFrom: room.openFrom,
+      openTo: room.openTo,
+    };
   }
 
   /** Visible rooms; with a window each room also reports how many seats are free in it. */
