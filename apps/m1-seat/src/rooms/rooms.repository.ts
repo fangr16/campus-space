@@ -1,4 +1,4 @@
-import type { PowerOutletDto, RoomDto, RoomQuery, SeatDto } from "@campus/contracts";
+import type { PowerOutletDto, RoomDto, RoomLookupV2, RoomQuery, SeatDto } from "@campus/contracts";
 import { Injectable } from "@nestjs/common";
 import type { Prisma } from "../../generated/prisma";
 import { PrismaService } from "../prisma/prisma.service";
@@ -40,6 +40,32 @@ export class RoomsRepository {
       include: { _count: { select: { seats: { where: { isActive: true } } } } },
     });
     return row ? toRoomDto(row) : null;
+  }
+
+  /** Active room and its active seats from one query, so lookup fields share one snapshot. */
+  async findRoomLookup(roomId: string): Promise<RoomLookupV2 | null> {
+    const row = await this.prisma.room.findFirst({
+      where: { id: roomId, isActive: true },
+      select: {
+        id: true,
+        openFrom: true,
+        openTo: true,
+        seats: {
+          where: { isActive: true },
+          orderBy: { code: "asc" },
+          select: { id: true },
+        },
+      },
+    });
+    if (!row) return null;
+    return {
+      id: row.id,
+      seatIds: row.seats.map((seat) => seat.id),
+      isActive: true,
+      seatCount: row.seats.length,
+      openFrom: row.openFrom,
+      openTo: row.openTo,
+    };
   }
 
   /** Active seats with their floor-plan position. hasPowerOutlet is derived by the service. */
