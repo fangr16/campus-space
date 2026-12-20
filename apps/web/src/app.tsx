@@ -5,6 +5,7 @@ import { RoomSeatsPage } from "./features/m1/RoomSeatsPage";
 import { RoomsPage } from "./features/m1/RoomsPage";
 import { BookingsPage } from "./features/m2/BookingsPage";
 import { TicketsPage } from "./features/m3/TicketsPage";
+import { NotificationsPage } from "./features/notifications/NotificationsPage";
 import { AppShell } from "./features/shell/AppShell";
 
 /** Route table. Everything under AppShell requires a session. */
@@ -19,6 +20,7 @@ export function App() {
         <Route path="/m1/reservations" element={<MyReservationsPage />} />
         <Route path="/m2" element={<BookingsPage />} />
         <Route path="/m3" element={<TicketsPage />} />
+        <Route path="/notifications" element={<NotificationsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

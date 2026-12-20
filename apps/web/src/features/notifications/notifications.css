@@ -1,0 +1,60 @@
+.notifications-summary {
+  margin: var(--space-6) 0 var(--space-4);
+  color: var(--color-ink-soft);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.notifications-list {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notification-card {
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+
+.notification-card[data-unread="true"] {
+  border-left: 4px solid var(--color-accent);
+}
+
+.notification-card__head,
+.notification-card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.notification-card__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: 1.35;
+}
+
+.notification-card[data-unread="true"] .notification-card__title {
+  font-weight: 700;
+}
+
+.notification-card__body {
+  margin: var(--space-3) 0 var(--space-4);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.notification-card__meta {
+  color: var(--color-ink-soft);
+  font-size: var(--text-sm);
+}
+
+.notification-card__meta time {
+  font-variant-numeric: tabular-nums;
+}
