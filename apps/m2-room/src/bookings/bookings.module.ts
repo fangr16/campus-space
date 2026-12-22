@@ -4,13 +4,16 @@ import { BookingsRepository } from "./bookings.repository";
 import { BookingsService } from "./bookings.service";
 import { EXPIRY_SCAN_OPTIONS, ExpiryService } from "./expiry.service";
 import { HttpRoomLookup } from "./http-room-lookup";
+import { HttpSeatBlocker } from "./http-seat-blocker";
 import { RoomLookupPort } from "./room-lookup.port";
+import { SeatBlocker } from "./seat-blocker";
 
 @Module({
   controllers: [BookingsController],
   providers: [
     BookingsRepository,
     { provide: RoomLookupPort, useClass: HttpRoomLookup },
+    { provide: SeatBlocker, useClass: HttpSeatBlocker },
     BookingsService,
     {
       provide: EXPIRY_SCAN_OPTIONS,

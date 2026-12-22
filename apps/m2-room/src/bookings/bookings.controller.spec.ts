@@ -46,6 +46,14 @@ describe("BookingsController approval routes", () => {
     ]);
   });
 
+  it("restricts cancel to booking creators (REQ-M2-05)", () => {
+    expect(reflector.get(ROLES_KEY, BookingsController.prototype.cancel)).toEqual([
+      Role.APPROVER,
+      Role.ROOM_MANAGER,
+      Role.ADMIN,
+    ]);
+  });
+
   it("restricts mine to booking creators (REQ-M2-05)", () => {
     expect(reflector.get(ROLES_KEY, BookingsController.prototype.mine)).toEqual([
       Role.APPROVER,

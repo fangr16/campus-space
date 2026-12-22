@@ -35,4 +35,11 @@ export class BookingsController {
   decide(@CurrentUser() user: JwtPayload, @Param("id") id: string, @Body() body: unknown) {
     return this.bookings.decide(id, body, user.sub);
   }
+
+  /** REQ-M2-05: the applicant cancels their own booking; APPROVED releases the seats. */
+  @Roles(Role.APPROVER, Role.ROOM_MANAGER, Role.ADMIN)
+  @Post(":id/cancel")
+  cancel(@CurrentUser() user: JwtPayload, @Param("id") id: string) {
+    return this.bookings.cancel(id, user.sub);
+  }
 }
