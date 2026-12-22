@@ -9,7 +9,7 @@ pre-commit:
       run: pnpm biome check --write --no-errors-on-unmatched {staged_files}
       stage_fixed: true
     docs-gates:
-      glob: "{AGENTS.md,CLAUDE.md,**/AGENTS.md,.agents/**,docs/adr/**}"
+      glob: "{AGENTS.md,CLAUDE.md,**/AGENTS.md,.agents/**,docs/adr/**,docs/requirements/**,docs/plan/tasks.md}"
       run: pnpm verify:docs
     whitespace:
       run: git diff --cached --check
