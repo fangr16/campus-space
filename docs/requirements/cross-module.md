@@ -1,22 +1,30 @@
-# 跨模块集成点
+# 跨模块集成点 · 需求总览
 
-任务书给定 X-1、X-2、X-3 为示例并要求"各组须讨论是否需要补充其他跨模块集成点"。X-4、X-5 为本组补充，讨论记录见文末。
+> 本文件由 `pnpm req:index` 根据 `x/` 下的需求文件生成，请勿手改。改需求请编辑对应文件，格式与流程见 [README](README.md)。
 
-| ID | 链路 | 要求 | 验收标准（现场可演示） | 状态 | 契约 |
+共 5 条：原始 3、衍生 2。未开始 2、进行中 2、已实现 1。
+
+| 编号 | 需求 | 类型 | 来源 | 状态 | 任务 |
 |---|---|---|---|---|---|
-| REQ-X-01 | M3 → M1 | 某自习室存在"维修中"工单时，该室全部座位自动从可预约列表下架；验收通过后自动恢复 | 工单进入 `IN_PROGRESS` 后，`GET /api/m1/rooms/:id/seats` 中座位带阻塞状态且预约被拒；`ACCEPTED` 后恢复。全程通过 HTTP，`seat_statuses.source = M3_REPAIR`，`refId = ticketId` | 进行中（M3 侧已实现，待 M1 的 TASK-015 联调） | `RoomBlockRequest` / `RoomReleaseRequest`（`packages/contracts/src/events.ts`） |
-| REQ-X-02 | M2 → M1 | 整教室预约审批通过后，该室在时段内全部座位被占用；驳回或超时撤销后回滚 | 审批通过后时段内个人预约被拒；`REJECTED`/`EXPIRED`/`CANCELLED` 后可再预约；`source = M2_ROOM_BOOKING`，`refId = bookingId` | 未开始 | 同上 |
-| REQ-X-03 | 追溯 | M1 的座位状态必须记录写入来源 | `seat_statuses` 每行有 `source ∈ {M1_RESERVATION, M2_ROOM_BOOKING, M3_REPAIR}` 与 `refId`；按座位+时段可查到来源 | 已实现（schema 与契约） | `SeatStatusSource`（`seat-status.ts`）；`apps/m1-seat/prisma/schema.prisma` |
-| REQ-X-04 | 统一通知（补充） | 三个模块的提醒都走 D-3 | 消息中心能看到 M1/M2/M3 各一类通知 | 未开始 | 待定义 `NotificationRequest` |
-| REQ-X-05 | 统一审计（补充） | 三条链路的状态变更都写 D-4 | 按 `refId` 能查到 X-1/X-2 的写回与释放记录 | 未开始 | 待定义 `AuditEvent` |
+| [REQ-X-01](x/REQ-X-01.md) | 维修中的自习室整室座位下架，验收后恢复（M3 → M1） | 原始 | 任务书 O-8 | 进行中 | TASK-015、TASK-034 |
+| [REQ-X-02](x/REQ-X-02.md) | 整教室预约审批通过后，该时段整室座位被占用（M2 → M1） | 原始 | 任务书 O-9 | 未开始 | TASK-015、TASK-024 |
+| [REQ-X-03](x/REQ-X-03.md) | 每条座位占用记录都写明来源 | 原始 | 任务书 O-10 | 已实现 | TASK-010、TASK-015 |
+| [REQ-X-04](x/REQ-X-04.md) | 三个模块的提醒都通过统一的消息中心发送 | 衍生 | REQ-D3-01、REQ-M1-06（组长 2026-10-25） | 进行中 | TASK-012、TASK-042 |
+| [REQ-X-05](x/REQ-X-05.md) | 三条跨模块链路的状态变化都记入统一的操作审计 | 衍生 | REQ-D4-01（组长 2026-10-25） | 未开始 | TASK-041 |
 
-## 调用方式（ADR-0003）
+## 背景
 
-- 调用方以 `x-internal-token` 调用被调方的 `@Internal()` 接口；被调方不信任调用方传来的用户身份。
-- 写回接口必须幂等：同一 `(source, refId)` 重复 block 不产生重复行，release 对不存在的 block 返回 0 行而非报错。
-- 调用失败的处理策略（重试 / 补偿）在实现 X-1 时写 ADR。
+任务书给出了 REQ-X-01、X-02、X-03 三个例子，并要求各组讨论还需要补充哪些跨模块集成点。REQ-X-04、X-05 是本组补充的。
+
+## 模块之间怎么调用（ADR-0003）
+
+- 调用方带上内部令牌 `x-internal-token`，调用对方专门留给内部使用的接口；被调用方不相信调用方传来的用户身份。
+- 下架和恢复接口必须可以安全重复调用：同一个来源和单号 `(source, refId)` 重复下架，不会多出重复记录；恢复一个不存在的下架，返回"影响 0 个座位"而不是报错。
+- 调用失败时怎么重试或补救，在做 REQ-X-01 时写决策记录。
 
 ## 讨论记录
+
+下表原样搬自换格式前的 `cross-module.md`。
 
 | 日期 | 结论 |
 |---|---|
