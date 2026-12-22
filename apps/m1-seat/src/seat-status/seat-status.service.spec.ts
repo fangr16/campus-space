@@ -104,6 +104,11 @@ describe("SeatStatusService.block", () => {
     expect(repository.blocks).toEqual([]);
   });
 
+  it("rejects an empty window that ends the moment it starts", async () => {
+    expect(await ruleOf(service.block({ ...booking, to: booking.from }))).toBe("invalid-window");
+    expect(repository.blocks).toEqual([]);
+  });
+
   it("refuses a booking while the room is under repair and keeps the repair as it was", async () => {
     await service.block(repair);
 

@@ -103,8 +103,23 @@ describe("blockRejection", () => {
     );
   });
 
-  it("accepts a room booking once the repair has ended", () => {
+  it("accepts a room booking once the repair has ended, including one that ends right now", () => {
     expect(blockRejection("M2_ROOM_BOOKING", "b-9", [repair(at(1), at(5))], NOW)).toBeNull();
+    expect(blockRejection("M2_ROOM_BOOKING", "b-9", [repair(at(1), NOW)], NOW)).toBeNull();
+  });
+
+  it("refuses a different booking under repair even when the room already holds other bookings", () => {
+    const existing = [booking(at(8), at(9), "b-1"), repair(at(2))];
+
+    expect(blockRejection("M2_ROOM_BOOKING", "b-9", existing, NOW)).toBe(
+      SeatBlockRule.ROOM_UNDER_REPAIR,
+    );
+  });
+
+  it("accepts another booking when the room holds only bookings and no repair", () => {
+    expect(
+      blockRejection("M2_ROOM_BOOKING", "b-9", [booking(at(8), at(9), "b-1")], NOW),
+    ).toBeNull();
   });
 
   it("accepts a repeat of a booking the room already holds, so retries stay idempotent", () => {
@@ -113,8 +128,9 @@ describe("blockRejection", () => {
     expect(blockRejection("M2_ROOM_BOOKING", "b-9", existing, NOW)).toBeNull();
   });
 
-  it("always accepts a repair, even over approved bookings", () => {
+  it("always accepts a repair, even over approved bookings or another repair", () => {
     expect(blockRejection("M3_REPAIR", "t-2", [booking(at(8), at(9))], NOW)).toBeNull();
+    expect(blockRejection("M3_REPAIR", "t-2", [repair(at(2), FOREVER, "t-1")], NOW)).toBeNull();
   });
 });
 
