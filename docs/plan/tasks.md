@@ -16,7 +16,7 @@
 | TASK-012 | M1 提醒与违约定时任务（可注入时钟） | REQ-M1-06、REQ-D3-01 | 模块组 1 | TASK-010、TASK-042 | 待领 |
 | TASK-013 | M1 历史与再次预约 | REQ-M1-07 | 模块组 1 | TASK-010 | 待领 |
 | TASK-014 | M1 主数据管理端（自习室/座位 CRUD） | REQ-M1-02、REQ-D2-01 | 模块组 1 | TASK-040 | 待领 |
-| TASK-015 | M1 内部接口：block / release（幂等） | REQ-X-01、REQ-X-02、REQ-X-03 | 模块组 1 | TASK-010 | 待领 |
+| TASK-015 | M1 内部接口：block / release（幂等） | REQ-X-01、REQ-X-02、REQ-X-03 | 组长 | TASK-010 | 评审中 |
 | TASK-020 | M2 AI 需求细化会话并更新 `requirements/m2.md` | REQ-M2-* | 模块组 2 | — | 完成 |
 | TASK-021 | M2 申请提交与权限门槛 | REQ-M2-01、02 | 模块组 2 | TASK-020 | 完成 |
 | TASK-022 | M2 多级审批接口与审批记录 | REQ-M2-03 | 模块组 2 | TASK-021 | 完成 |
