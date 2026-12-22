@@ -1,0 +1,25 @@
+{
+  "name": "@campus/requirements",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Business requirement files under docs/requirements: format validation, generated index tables and the delivery report.",
+  "type": "commonjs",
+  "scripts": {
+    "check": "tsx src/main.ts check",
+    "index": "tsx src/main.ts index",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --coverage",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "yaml": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
