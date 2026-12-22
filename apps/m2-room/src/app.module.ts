@@ -2,6 +2,7 @@ import { AuthModule, authOptionsFromEnv } from "@campus/auth";
 import { CommonModule } from "@campus/nest-common";
 import { Module } from "@nestjs/common";
 import { BookingsModule } from "./bookings/bookings.module";
+import { ClockModule } from "./clock";
 import { PrismaModule } from "./prisma/prisma.module";
 import { PrismaService } from "./prisma/prisma.service";
 
@@ -12,6 +13,7 @@ export function createAppModule(options = authOptionsFromEnv()) {
   @Module({
     imports: [
       PrismaModule,
+      ClockModule,
       BookingsModule,
       CommonModule.forRoot({
         service: SERVICE_NAME,

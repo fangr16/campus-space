@@ -12,6 +12,15 @@ export class BookingNotFound extends Error {}
 export class BookingsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Conditional update prevents a scan from overwriting a concurrent decision. */
+  async expirePending(now: Date): Promise<number> {
+    const result = await this.prisma.roomBooking.updateMany({
+      where: { status: "PENDING", expiresAt: { lte: now } },
+      data: { status: "EXPIRED" },
+    });
+    return result.count;
+  }
+
   async recordDecision(
     bookingId: string,
     level: number,
