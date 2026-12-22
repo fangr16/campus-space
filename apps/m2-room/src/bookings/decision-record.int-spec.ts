@@ -9,7 +9,10 @@ import {
 
 describe("approval transactions", () => {
   const prisma = new PrismaService();
-  const repository = new BookingsRepository(prisma);
+  const repository = new BookingsRepository(prisma, {
+    block: async () => {},
+    release: async () => {},
+  });
   const roomId = randomUUID();
 
   beforeAll(() => prisma.$connect());
@@ -69,5 +72,38 @@ describe("approval transactions", () => {
     const saved = await prisma.roomBooking.findUniqueOrThrow({ where: { id: booking.id } });
     expect(saved.currentLevel).toBe(records[0]?.decision === "APPROVED" ? 2 : 1);
     expect(saved.status).toBe(records[0]?.decision === "APPROVED" ? "PENDING" : "REJECTED");
+  });
+  it("rolls back the final decision when block fails", async () => {
+    const booking = await createBooking();
+    await repository.recordDecision(booking.id, 1, "reviewer-1", "APPROVED");
+    const failing = new BookingsRepository(prisma, {
+      block: async () => {
+        throw new Error("M1 unavailable");
+      },
+      release: async () => {},
+    });
+    await expect(failing.recordDecision(booking.id, 2, "reviewer-2", "APPROVED")).rejects.toThrow(
+      "M1 unavailable",
+    );
+    const saved = await prisma.roomBooking.findUniqueOrThrow({
+      where: { id: booking.id },
+      include: { approvals: true },
+    });
+    expect(saved.status).toBe("PENDING");
+    expect(saved.currentLevel).toBe(2);
+    expect(saved.approvals).toHaveLength(1);
+  });
+  it("rolls back cancellation when release fails", async () => {
+    const booking = await createBooking();
+    await prisma.roomBooking.update({ where: { id: booking.id }, data: { status: "APPROVED" } });
+    const failing = new BookingsRepository(prisma, {
+      block: async () => {},
+      release: async () => {
+        throw new Error("M1 unavailable");
+      },
+    });
+    await expect(failing.cancel(booking.id)).rejects.toThrow("M1 unavailable");
+    const saved = await prisma.roomBooking.findUniqueOrThrow({ where: { id: booking.id } });
+    expect(saved.status).toBe("APPROVED");
   });
 });

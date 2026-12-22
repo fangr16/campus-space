@@ -1,7 +1,8 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
-import { type ApprovalDecision, applyDecision } from "./booking-status";
+import { type ApprovalDecision, applyDecision, canTransition } from "./booking-status";
 import type { BookingInput } from "./booking-validation";
+import { SeatBlocker, writeBookingTransition } from "./seat-blocker";
 
 export class BookingConflict extends Error {}
 export class BookingWriteUnavailable extends Error {}
@@ -10,7 +11,10 @@ export class BookingNotFound extends Error {}
 
 @Injectable()
 export class BookingsRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() @Inject(SeatBlocker) private readonly blocker?: SeatBlocker,
+  ) {}
 
   /** Conditional update prevents a scan from overwriting a concurrent decision. */
   async expirePending(now: Date): Promise<number> {
@@ -43,7 +47,25 @@ export class BookingsRepository {
       await tx.approvalRecord.create({
         data: { bookingId, level, approverId, decision, comment },
       });
+      await writeBookingTransition(this.blocker, booking, booking.status, next.status);
       return { ...booking, ...next };
+    });
+  }
+
+  async cancel(bookingId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const booking = await tx.roomBooking.findUnique({ where: { id: bookingId } });
+      if (!booking) throw new BookingNotFound("booking not found");
+      if (!canTransition(booking.status, "CANCELLED")) {
+        throw new BookingDecisionConflict("booking cannot be cancelled");
+      }
+      const updated = await tx.roomBooking.updateMany({
+        where: { id: booking.id, status: booking.status, currentLevel: booking.currentLevel },
+        data: { status: "CANCELLED" },
+      });
+      if (updated.count !== 1) throw new BookingDecisionConflict("booking status has changed");
+      await writeBookingTransition(this.blocker, booking, booking.status, "CANCELLED");
+      return { ...booking, status: "CANCELLED" as const };
     });
   }
 
