@@ -18,7 +18,8 @@ point here. Keep it under 800 words (`pnpm verify:docs` enforces the budget).
 - `apps/m3-repair` maintenance tickets.
 - `apps/web` React front end for all modules.
 - `packages/*` shared code; `deploy/` containers and scripts; `docs/` human docs (Chinese).
-- `.agents/skills/*` reusable procedures: `task-brief`, `pre-push-checks`, `code-review`, `write-adr`.
+- `.agents/skills/*` reusable procedures: `task-brief`, `pre-push-checks`, `code-review`, `write-adr`,
+  `requirement-intake`.
 
 ## Commands
 
@@ -46,6 +47,8 @@ CI runs the full matrix.
 - **Provenance.** Every merge request cites a requirement id (`REQ-*`) or task id
   (`TASK-*`) from `docs/requirements` or `docs/plan/tasks.md`. Non-trivial changes include an
   ADR in the same merge request (`write-adr` skill).
+- **Requirements.** When a human states or changes a business need, record it with the
+  `requirement-intake` skill, quoting them verbatim. Never delete a requirement file.
 - **Propose before implementing.** For any task touching more than one file, first write a
   brief (scope, constraints, acceptance criteria, files to change, alternatives) and wait for
   human approval (`task-brief` skill). Never start coding from a one-line prompt.
