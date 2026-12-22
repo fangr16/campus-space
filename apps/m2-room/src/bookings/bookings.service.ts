@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
@@ -84,5 +85,23 @@ export class BookingsService {
   /** Approvers see pending bookings excluding their own. */
   async listPending(approverId: string) {
     return this.bookings.findPendingApprovals(approverId);
+  }
+
+  /** REQ-M2-05: the applicant cancels their own PENDING or APPROVED booking. */
+  async cancel(id: string, applicantId: string) {
+    const booking = await this.bookings.findById(id);
+    if (!booking) throw new NotFoundException("booking not found");
+    if (booking.applicantId !== applicantId) {
+      throw new ForbiddenException("only the applicant can cancel the booking");
+    }
+    try {
+      return await this.bookings.cancel(id);
+    } catch (error) {
+      if (error instanceof BookingNotFound) throw new NotFoundException("booking not found");
+      if (error instanceof BookingDecisionConflict) {
+        throw new ConflictException("booking cannot be cancelled in its current state");
+      }
+      throw error;
+    }
   }
 }
