@@ -5,13 +5,13 @@ import { useMemo } from "react";
 import { Link } from "react-router";
 import { ApiClientError } from "../../lib/api-client";
 import { cancelReservation, fetchMyReservations, fetchSettings } from "./api";
-import { canCancel, describeStart, groupReservations } from "./my-reservations.model";
+import {
+  canCancel,
+  describeStart,
+  groupReservations,
+  historyStatus,
+} from "./my-reservations.model";
 import { describeRule, formatWindow, parseFormSettings } from "./reservation.model";
-
-const STATUS_LABEL: Record<ReservationDto["status"], { text: string; color: string }> = {
-  BOOKED: { text: "已结束", color: "default" },
-  CANCELLED: { text: "已取消", color: "default" },
-};
 
 /**
  * REQ-M1-04 (cancel) and the list half of REQ-M1-07: what is coming up, as cards with one
@@ -129,9 +129,10 @@ export function MyReservationsPage() {
               { title: "座位", dataIndex: "seatCode" },
               {
                 title: "状态",
-                render: (_, r) => (
-                  <Tag color={STATUS_LABEL[r.status].color}>{STATUS_LABEL[r.status].text}</Tag>
-                ),
+                render: (_, r: ReservationDto) => {
+                  const status = historyStatus(r);
+                  return <Tag color={status.offline ? "orange" : "default"}>{status.text}</Tag>;
+                },
               },
             ]}
           />
