@@ -1,0 +1,33 @@
+.booking-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+}
+.booking-nav a {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+}
+.booking-nav a[aria-current="page"] {
+  background: var(--color-accent-soft);
+  font-weight: 600;
+}
+.booking-panel {
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  padding: var(--space-6);
+}
+.booking-panel h2 {
+  font-size: var(--text-lg);
+  margin: 0 0 var(--space-4);
+}
+.booking-form {
+  max-width: 40rem;
+}
+@media (max-width: 768px) {
+  .booking-panel {
+    padding: var(--space-3);
+  }
+}
