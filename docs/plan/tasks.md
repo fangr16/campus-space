@@ -17,12 +17,12 @@
 | TASK-013 | M1 历史与再次预约 | REQ-M1-07 | 模块组 1 | TASK-010 | 待领 |
 | TASK-014 | M1 主数据管理端（自习室/座位 CRUD） | REQ-M1-02、REQ-D2-01 | 模块组 1 | TASK-040 | 待领 |
 | TASK-015 | M1 内部接口：block / release（幂等） | REQ-X-01、REQ-X-02、REQ-X-03 | 模块组 1 | TASK-010 | 待领 |
-| TASK-020 | M2 AI 需求细化会话并更新 `requirements/m2.md` | REQ-M2-* | 模块组 2 | — | 待领 |
-| TASK-021 | M2 申请提交与权限门槛 | REQ-M2-01、02 | 模块组 2 | TASK-020 | 评审中 |
-| TASK-022 | M2 多级审批接口与审批记录 | REQ-M2-03 | 模块组 2 | TASK-021 | 评审中 |
-| TASK-023 | M2 超时撤销定时任务 | REQ-M2-04 | 模块组 2 | TASK-022 | 评审中 |
-| TASK-024 | M2 → M1 写回（调用 TASK-015） | REQ-X-02 | 模块组 2 | TASK-015、TASK-022 | 评审中 |
-| TASK-025 | M2 前端 | REQ-M2-02、05 | 模块组 2 | TASK-021 | 待领 |
+| TASK-020 | M2 AI 需求细化会话并更新 `requirements/m2.md` | REQ-M2-* | 模块组 2 | — | 完成 |
+| TASK-021 | M2 申请提交与权限门槛 | REQ-M2-01、02 | 模块组 2 | TASK-020 | 完成 |
+| TASK-022 | M2 多级审批接口与审批记录 | REQ-M2-03 | 模块组 2 | TASK-021 | 完成 |
+| TASK-023 | M2 超时撤销定时任务 | REQ-M2-04 | 模块组 2 | TASK-022 | 完成 |
+| TASK-024 | M2 → M1 写回（调用 TASK-015） | REQ-X-02 | 模块组 2 | TASK-015、TASK-022 | 完成 |
+| TASK-025 | M2 前端 | REQ-M2-02、05 | 模块组 2 | TASK-021 | 完成 |
 | TASK-030 | M3 AI 需求细化会话并更新 `requirements/m3.md` | REQ-M3-* | 模块组 3 | — | 完成 |
 | TASK-031 | M3 上报与派单 | REQ-M3-01、02 | 模块组 3 | TASK-030 | 完成 |
 | TASK-032 | M3 状态流转接口与事件表 | REQ-M3-03 | 模块组 3 | TASK-031 | 完成 |
