@@ -109,3 +109,9 @@ Stryker 报告留在各包的 `reports/mutation/`，不纳入版本管理。
 |---|---|---|---|
 | contracts | 69 / 20 / 0 | 77.53% | 新增 `notifications.ts` 为 100%；新增的模板、去重、字段和长度约束变异均被契约测试杀死，存活仍为既有的 M1 时间窗口文案。 |
 | platform | 65 / 1 / 1 | 97.01%（覆盖 98.48%） | 新增 `notification-templates.ts` 与 `notifications.service.ts` 均为 100%；剩余存活和未覆盖来自既有 `auth.service.ts` 的默认期限与配置分支。 |
+
+## 2026-12-23 · M2（TASK-021～024 完成后）
+- 总分 74.78%（258 killed / 65 survived / 22 no cov，0 errors）
+- booking-status.ts 100%；booking-validation.ts 85.71%
+- 存活集中在：bookings.service.ts（27，异常映射分支）、http-seat-blocker.ts / http-room-lookup.ts（13，fetch 异常路径）、expiry.service.ts（8，定时器边界）
+- 处置：状态机与校验核心已达高击杀率；service 异常分支与适配器异常路径的补强列入后续迭代（不阻塞本次交付）
