@@ -3,7 +3,9 @@ import { LoginPage } from "./features/auth/LoginPage";
 import { MyReservationsPage } from "./features/m1/MyReservationsPage";
 import { RoomSeatsPage } from "./features/m1/RoomSeatsPage";
 import { RoomsPage } from "./features/m1/RoomsPage";
-import { BookingsPage } from "./features/m2/BookingsPage";
+import { ApprovalQueuePage } from "./features/m2/ApprovalQueuePage";
+import { BookingFormPage } from "./features/m2/BookingFormPage";
+import { MyBookingsPage } from "./features/m2/MyBookingsPage";
 import { TicketsPage } from "./features/m3/TicketsPage";
 import { NotificationsPage } from "./features/notifications/NotificationsPage";
 import { AppShell } from "./features/shell/AppShell";
@@ -18,7 +20,9 @@ export function App() {
         <Route path="/m1/rooms" element={<RoomsPage />} />
         <Route path="/m1/rooms/:id" element={<RoomSeatsPage />} />
         <Route path="/m1/reservations" element={<MyReservationsPage />} />
-        <Route path="/m2" element={<BookingsPage />} />
+        <Route path="/m2" element={<MyBookingsPage />} />
+        <Route path="/m2/new" element={<BookingFormPage />} />
+        <Route path="/m2/approvals" element={<ApprovalQueuePage />} />
         <Route path="/m3" element={<TicketsPage />} />
         <Route path="/notifications" element={<NotificationsPage />} />
       </Route>
