@@ -1,5 +1,6 @@
 import { CurrentUser, Internal } from "@campus/auth";
 import {
+  type ApiResponse,
   type JwtPayload,
   type OccupancyQuery,
   OccupancyQuerySchema,
@@ -28,13 +29,19 @@ export class RoomsController {
     return this.rooms.lookup(id);
   }
 
-  /** GET /api/m1/rooms?building=&keyword=&from=&to= */
+  /** GET /api/m1/rooms?building=&keyword=&from=&to=&page=&pageSize=: one page, total in meta. */
   @Get()
   list(
     @CurrentUser() user: JwtPayload,
     @Query(new ZodValidationPipe(RoomQuerySchema)) query: RoomQuery,
-  ): Promise<RoomDto[]> {
+  ): Promise<ApiResponse<RoomDto[]>> {
     return this.rooms.listRooms(user, query);
+  }
+
+  /** GET /api/m1/rooms/buildings: the buildings of the rooms the caller may use. */
+  @Get("buildings")
+  buildings(@CurrentUser() user: JwtPayload): Promise<string[]> {
+    return this.rooms.buildings(user);
   }
 
   /** GET /api/m1/rooms/:id/seats?hasPower=true&from=&to= */

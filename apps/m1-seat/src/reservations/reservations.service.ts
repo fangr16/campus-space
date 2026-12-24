@@ -1,6 +1,7 @@
 import {
   type CreateReservationRequest,
   type JwtPayload,
+  type MyReservationsQuery,
   type NextSlot,
   type NextSlotQuery,
   type ReservationDto,
@@ -138,8 +139,12 @@ export class ReservationsService {
     }
   }
 
-  listMine(user: JwtPayload): Promise<ReservationDto[]> {
-    return this.reservations.listByUser(user.sub);
+  listMine(user: JwtPayload, query: MyReservationsQuery): Promise<ReservationDto[]> {
+    const after =
+      query.before && query.beforeId
+        ? { from: new Date(query.before), id: query.beforeId }
+        : undefined;
+    return this.reservations.listByUser(user.sub, query.limit, after);
   }
 
   /** The seat, if it and its room are active and the room is open to the caller (REQ-M1-02). */

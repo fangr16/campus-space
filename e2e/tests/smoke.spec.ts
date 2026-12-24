@@ -82,6 +82,34 @@ test.describe("campus-space smoke", () => {
     await expect(page.getByRole("heading", { level: 2, name: "我的工单" })).toBeVisible();
   });
 
+  test("a page that crashes while drawing says so and offers a reload (TASK-084)", async ({
+    page,
+  }) => {
+    // A switch in sessionStorage makes date formatting throw, as a bug in a page would.
+    await page.addInitScript(() => {
+      const Real = Intl.DateTimeFormat;
+      const Broken = function (this: unknown, ...args: ConstructorParameters<typeof Real>) {
+        if (sessionStorage.getItem("e2e-crash") === "1") throw new Error("simulated page bug");
+        return new Real(...args);
+      } as unknown as typeof Intl.DateTimeFormat;
+      Broken.supportedLocalesOf = Real.supportedLocalesOf;
+      Intl.DateTimeFormat = Broken;
+    });
+    await login(page, STUDENT.username, STUDENT.password);
+    await expect(page.getByRole("heading", { level: 1, name: "自习室" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "页面出错了" })).toHaveCount(0);
+
+    // Moving to another page inside the app, so only that page's drawing fails.
+    await page.evaluate(() => sessionStorage.setItem("e2e-crash", "1"));
+    await page.locator(".m1-head__crumb").getByRole("link", { name: "我的预约" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "页面出错了" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "回到首页" })).toBeVisible();
+
+    await page.evaluate(() => sessionStorage.removeItem("e2e-crash"));
+    await page.getByRole("button", { name: "刷新" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "我的预约" })).toBeVisible();
+  });
+
   test("signing out returns to the login page and protects routes", async ({ page }) => {
     await login(page, STUDENT.username, STUDENT.password);
     await page.getByRole("button", { name: SIGN_OUT_BUTTON }).click();

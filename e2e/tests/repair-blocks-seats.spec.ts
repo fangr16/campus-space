@@ -51,7 +51,9 @@ test("a repair in M3 takes every seat of the room offline in M1 until it is acce
   const student = await login(api, "student");
   const maintainer = await login(api, "maintainer");
 
-  const rooms = await api.get(`${API}/api/m1/rooms`, { headers: auth(student) });
+  const rooms = await api.get(`${API}/api/m1/rooms?keyword=${ROOM_CODE}`, {
+    headers: auth(student),
+  });
   const room = ((await rooms.json()) as { data: { id: string; code: string }[] }).data.find(
     (r) => r.code === ROOM_CODE,
   );

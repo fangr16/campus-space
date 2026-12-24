@@ -22,7 +22,7 @@ export function CheckInPage() {
   const [code, setCode] = useState(scanned);
   const reservations = useQuery({
     queryKey: ["m1", "reservations", "me"],
-    queryFn: fetchMyReservations,
+    queryFn: () => fetchMyReservations(),
     // A page left open picks up check-ins, cancellations and no-shows when the student returns.
     refetchOnWindowFocus: true,
   });

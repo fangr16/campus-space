@@ -3,6 +3,8 @@ import {
   type CreateReservationRequest,
   CreateReservationRequestSchema,
   type JwtPayload,
+  type MyReservationsQuery,
+  MyReservationsQuerySchema,
   type NextSlot,
   type NextSlotQuery,
   NextSlotQuerySchema,
@@ -27,10 +29,13 @@ export class ReservationsController {
     return this.reservations.create(user, body);
   }
 
-  /** GET /api/m1/reservations/me */
+  /** GET /api/m1/reservations/me?limit=&before=&beforeId=: latest first, older ones on request. */
   @Get("me")
-  mine(@CurrentUser() user: JwtPayload): Promise<ReservationDto[]> {
-    return this.reservations.listMine(user);
+  mine(
+    @CurrentUser() user: JwtPayload,
+    @Query(new ZodValidationPipe(MyReservationsQuerySchema)) query: MyReservationsQuery,
+  ): Promise<ReservationDto[]> {
+    return this.reservations.listMine(user, query);
   }
 
   /** GET /api/m1/reservations/next-slot?seatId=&minutes= the earliest window for "再约". */

@@ -443,3 +443,57 @@ describe("GET /api/m1/reservations/next-slot", () => {
     await nextSlot("bob", `seatId=${seatA}`).expect(400);
   });
 });
+
+describe("older pages of GET /api/m1/reservations/me (TASK-016)", () => {
+  const USER = "rsv-history";
+  const mine = (query = "") =>
+    request(app.getHttpServer())
+      .get(`/api/m1/reservations/me${query}`)
+      .set("authorization", `Bearer ${token(USER)}`);
+  const ids = (res: { body: { data: { id: string }[] } }) => res.body.data.map((r) => r.id);
+
+  // The file-wide beforeEach empties reservations, so each test writes its own.
+  beforeEach(async () => {
+    // 120 past bookings an hour apart; the 100th to 102nd share one start, so the first page
+    // ends in the middle of a tie.
+    const start = Date.parse("2026-09-01T02:00:00Z");
+    const startOf = (i: number) => new Date(start - (i >= 99 && i <= 101 ? 99 : i) * 3_600_000);
+    await prisma.reservation.createMany({
+      data: Array.from({ length: 120 }, (_, i) => ({
+        seatId: seatA,
+        roomId,
+        userId: USER,
+        from: startOf(i),
+        to: new Date(startOf(i).getTime() + 3_600_000),
+        status: "CANCELLED" as const,
+        cancelReason: "user",
+      })),
+    });
+  });
+
+  it("gives the latest 100 first, then the rest after the last one shown, none twice", async () => {
+    const first = await mine().expect(200);
+    expect(first.body.data).toHaveLength(100);
+    const starts = first.body.data.map((r: { from: string }) => r.from);
+    expect([...starts].sort().reverse()).toEqual(starts);
+    const last = first.body.data[99];
+    const rest = await mine(
+      `?limit=50&before=${encodeURIComponent(last.from)}&beforeId=${last.id}`,
+    ).expect(200);
+    expect(rest.body.data).toHaveLength(20);
+    const all = [...ids(first), ...ids(rest)];
+    expect(new Set(all).size).toBe(120);
+    const end = rest.body.data[19];
+    const none = await mine(`?before=${encodeURIComponent(end.from)}&beforeId=${end.id}`).expect(
+      200,
+    );
+    expect(none.body.data).toEqual([]);
+  });
+
+  it("refuses a cursor half given and a limit over 100", async () => {
+    await mine("?before=2026-09-01T02:00:00.000Z").expect(400);
+    await mine("?beforeId=x").expect(400);
+    await mine("?limit=101").expect(400);
+    await mine("?limit=0").expect(400);
+  });
+});

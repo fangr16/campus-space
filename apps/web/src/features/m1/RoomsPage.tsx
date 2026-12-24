@@ -1,20 +1,29 @@
+import { ROOMS_PAGE_SIZE } from "@campus/contracts";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Input, Segmented } from "antd";
+import { Input, Pagination, Segmented } from "antd";
+import { useEffect } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { adminHome } from "./admin/admin.model";
 import { useMyPermissions } from "./admin/useMyPermissions";
-import { fetchRooms } from "./api";
+import { fetchRoomBuildings, fetchRooms } from "./api";
 import { LoadError } from "./LoadError";
 import { M1Page } from "./M1Page";
-import { buildingOptions, inBuilding, readRoomSearch, writeRoomSearch } from "./rooms.model";
+import {
+  buildingOptions,
+  emptyListText,
+  pageCount,
+  readRoomSearch,
+  writeRoomSearch,
+} from "./rooms.model";
 import { TimeBar } from "./TimeBar";
 import { openDuring } from "./time-window.model";
 import { useTimeWindow } from "./useTimeWindow";
 
 /**
  * REQ-M1-07: search rooms by keyword and building; visibility (REQ-M1-02) is enforced by the
- * API. Rooms report how many seats are free in the chosen window (REQ-M1-11). The window and
- * the search travel in the URL into the floor plan and back. Drawn in design B (REQ-M1-13).
+ * API. Rooms report how many seats are free in the chosen window (REQ-M1-11). The server sends
+ * 20 rooms a page (TASK-016); the window, the search and the page travel in the URL into the
+ * floor plan and back. Drawn in design B (REQ-M1-13).
  */
 export function RoomsPage() {
   const [params, setParams] = useSearchParams();
@@ -24,16 +33,33 @@ export function RoomsPage() {
   // Only for who may manage something right now (TASK-040); students see no way in.
   const manage = adminHome(useMyPermissions().permissions);
   const rooms = useQuery({
-    queryKey: ["m1", "rooms", search.keyword, time.slotRange],
-    queryFn: () => fetchRooms({ keyword: search.keyword || undefined, ...time.slotRange }),
-    // A new start or keyword keeps the current list (and the building filter) until it loads.
+    queryKey: ["m1", "rooms", search, time.slotRange],
+    queryFn: () =>
+      fetchRooms({
+        keyword: search.keyword || undefined,
+        building: search.building || undefined,
+        page: search.page,
+        pageSize: ROOMS_PAGE_SIZE,
+        ...time.slotRange,
+      }),
+    // A new start, keyword, building or page keeps the current list until the next one loads.
     placeholderData: keepPreviousData,
   });
-  // Filtering by building happens here, so choosing one does not shrink the list of buildings.
-  const buildings = buildingOptions(rooms.data ?? [], search.building);
-  const shown = inBuilding(rooms.data ?? [], search.building);
+  const allBuildings = useQuery({
+    queryKey: ["m1", "rooms", "buildings"],
+    queryFn: fetchRoomBuildings,
+  });
+  const buildings = buildingOptions(allBuildings.data ?? [], search.building);
+  const shown = rooms.data?.data ?? [];
+  const total = rooms.data?.meta.total ?? 0;
+  const pages = pageCount(total, ROOMS_PAGE_SIZE);
   const changeSearch = (change: Parameters<typeof writeRoomSearch>[1]) =>
     setParams((prev) => writeRoomSearch(prev, change), { replace: true });
+  // A page past the end (fewer rooms since the link was made) moves to the last one.
+  const beyond = rooms.data !== undefined && !rooms.isPlaceholderData && search.page > pages;
+  useEffect(() => {
+    if (beyond) setParams((prev) => writeRoomSearch(prev, { page: pages }), { replace: true });
+  }, [beyond, pages, setParams]);
 
   return (
     <M1Page labelledBy="rooms-title" className="rooms-page">
@@ -56,6 +82,8 @@ export function RoomsPage() {
           </p>
         </div>
         <Input.Search
+          // Back and forward change the keyword in the URL; the box follows it.
+          key={search.keyword}
           allowClear
           defaultValue={search.keyword}
           placeholder="按名称或编号搜索"
@@ -90,15 +118,11 @@ export function RoomsPage() {
       {rooms.isError ? (
         <LoadError what="自习室" error={rooms.error} onRetry={() => rooms.refetch()} />
       ) : null}
-      {rooms.data && shown.length === 0 ? (
-        <p className="state">
-          {search.building && rooms.data.length > 0
-            ? `${search.building}没有匹配的自习室，看看别的楼吧。`
-            : "没有匹配的自习室，换个关键词试试。"}
-        </p>
+      {rooms.data && shown.length === 0 && !beyond ? (
+        <p className="state">{emptyListText(search)}</p>
       ) : null}
       {shown.length > 0 ? (
-        <ul className="room-list">
+        <ul className="room-list" aria-busy={rooms.isPlaceholderData || undefined}>
           {shown.map((room) => {
             const free = room.freeSeatCount;
             const share = free === undefined || room.seatCount === 0 ? 0 : free / room.seatCount;
@@ -147,6 +171,21 @@ export function RoomsPage() {
             );
           })}
         </ul>
+      ) : null}
+      {total > ROOMS_PAGE_SIZE ? (
+        <nav className="rooms-pages" aria-label="自习室分页">
+          <Pagination
+            current={Math.min(search.page, pages)}
+            pageSize={ROOMS_PAGE_SIZE}
+            total={total}
+            showSizeChanger={false}
+            showTotal={(count) => `共 ${count} 间`}
+            onChange={(page) => {
+              setParams((prev) => writeRoomSearch(prev, { page }));
+              window.scrollTo({ top: 0 });
+            }}
+          />
+        </nav>
       ) : null}
     </M1Page>
   );

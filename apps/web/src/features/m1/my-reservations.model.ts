@@ -1,4 +1,6 @@
 import {
+  MY_RESERVATIONS_FIRST,
+  MY_RESERVATIONS_MORE,
   ReservationCancelReason,
   type ReservationDto,
   type ViolationSummary,
@@ -7,11 +9,45 @@ import {
 export interface ReservationGroups {
   /** Still valid and not yet over, soonest first. */
   upcoming: ReservationDto[];
-  /** Cancelled or finished, latest first, capped. */
+  /** Cancelled or finished, latest first: every one loaded so far. */
   history: ReservationDto[];
 }
 
-export const HISTORY_LIMIT = 20;
+/** Where an older page of "我的预约" starts: after the last reservation already shown. */
+export interface HistoryCursor {
+  before: string;
+  beforeId: string;
+  limit: number;
+}
+
+/**
+ * The page after those loaded (TASK-016): the first asks for 100, each later one for 50
+ * (组长 2026-12-24); a page shorter than it asked for was the last.
+ */
+export function nextHistoryCursor(
+  pages: ReadonlyArray<readonly ReservationDto[]>,
+): HistoryCursor | undefined {
+  const last = pages.at(-1);
+  const end = last?.at(-1);
+  if (!last || !end) return undefined;
+  const asked = pages.length === 1 ? MY_RESERVATIONS_FIRST : MY_RESERVATIONS_MORE;
+  if (last.length < asked) return undefined;
+  return { before: end.from, beforeId: end.id, limit: MY_RESERVATIONS_MORE };
+}
+
+/** The loaded pages as one list, each reservation once even if a refetch shifted a page. */
+export function mergePages(pages: ReadonlyArray<readonly ReservationDto[]>): ReservationDto[] {
+  const seen = new Set<string>();
+  const all: ReservationDto[] = [];
+  for (const page of pages) {
+    for (const r of page) {
+      if (seen.has(r.id)) continue;
+      seen.add(r.id);
+      all.push(r);
+    }
+  }
+  return all;
+}
 
 /** Splits the list the API returns (newest first) into what matters now and what is past. */
 export function groupReservations(
@@ -25,8 +61,7 @@ export function groupReservations(
     .sort((a, b) => new Date(a.from).getTime() - new Date(b.from).getTime());
   const history = reservations
     .filter((r) => !isUpcoming(r))
-    .sort((a, b) => new Date(b.from).getTime() - new Date(a.from).getTime())
-    .slice(0, HISTORY_LIMIT);
+    .sort((a, b) => new Date(b.from).getTime() - new Date(a.from).getTime());
   return { upcoming, history };
 }
 

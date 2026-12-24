@@ -1,10 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
 
 /**
- * REQ-M1-05 in the browser: the classroom screen and the page its QR code opens. Checking in
- * itself depends on a reservation starting within 15 minutes of now, which a suite run at any
- * hour cannot arrange; apps/m1-seat/src/check-in/check-in.int-spec.ts covers that flow.
- * The demo screen key is seeded for local and test environments only.
+ * REQ-M1-05 in the browser: the classroom screen and the page its QR code opens. A whole
+ * successful check-in is check-in-journey.spec.ts; the server's rules are in
+ * apps/m1-seat/src/check-in/check-in.int-spec.ts. The demo screen key is seeded for local and
+ * test environments only.
  */
 const STUDENT = { username: "student", password: process.env.SEED_DEMO_PASSWORD || "Campus@2026" };
 const API = process.env.E2E_API_URL ?? "http://localhost:5180";
@@ -14,7 +14,7 @@ async function libRoomId(page: Page): Promise<string> {
     data: { username: STUDENT.username, password: STUDENT.password },
   });
   const token = ((await login.json()) as { data: { accessToken: string } }).data.accessToken;
-  const rooms = await page.request.get(`${API}/api/m1/rooms`, {
+  const rooms = await page.request.get(`${API}/api/m1/rooms?keyword=LIB-301`, {
     headers: { authorization: `Bearer ${token}` },
   });
   const list = ((await rooms.json()) as { data: { id: string; code: string }[] }).data;

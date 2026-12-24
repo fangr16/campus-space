@@ -69,7 +69,10 @@ export function RoomSeatsPage() {
     // the new availability loads; the stale plan is only dimmed.
     placeholderData: keepPreviousData,
   });
-  const mine = useQuery({ queryKey: ["m1", "reservations", "me"], queryFn: fetchMyReservations });
+  const mine = useQuery({
+    queryKey: ["m1", "reservations", "me"],
+    queryFn: () => fetchMyReservations(),
+  });
 
   // A start from the URL or the room list may fall outside this room's hours; snap it.
   const room = result.data?.room;

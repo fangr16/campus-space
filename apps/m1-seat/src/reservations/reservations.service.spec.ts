@@ -302,3 +302,28 @@ describe("ReservationsService.nextSlot", () => {
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 });
+
+describe("ReservationsService.listMine (TASK-016)", () => {
+  it("asks for the latest ones, or for those after the last one shown", async () => {
+    const { service, repo } = build();
+    await service.listMine(student, { limit: 100 });
+    expect(repo.listByUser).toHaveBeenLastCalledWith(student.sub, 100, undefined);
+    await service.listMine(student, {
+      limit: 50,
+      before: "2026-11-10T02:00:00.000Z",
+      beforeId: "r9",
+    });
+    expect(repo.listByUser).toHaveBeenLastCalledWith(student.sub, 50, {
+      from: new Date("2026-11-10T02:00:00.000Z"),
+      id: "r9",
+    });
+  });
+
+  it("starts from the latest when only half a cursor arrives", async () => {
+    const { service, repo } = build();
+    await service.listMine(student, { limit: 50, before: "2026-11-10T02:00:00.000Z" });
+    expect(repo.listByUser).toHaveBeenLastCalledWith(student.sub, 50, undefined);
+    await service.listMine(student, { limit: 50, beforeId: "r9" });
+    expect(repo.listByUser).toHaveBeenLastCalledWith(student.sub, 50, undefined);
+  });
+});

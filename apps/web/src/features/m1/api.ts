@@ -1,7 +1,9 @@
 import {
   type CreateReservationRequest,
+  MY_RESERVATIONS_FIRST,
   NextSlotSchema,
   ReservationDtoSchema,
+  RoomBuildingsSchema,
   RoomDtoSchema,
   RoomOccupancySchema,
   type RoomQuery,
@@ -13,6 +15,7 @@ import {
 } from "@campus/contracts";
 import { z } from "zod";
 import { api } from "../../lib/app-context";
+import type { HistoryCursor } from "./my-reservations.model";
 
 const RoomListSchema = z.array(RoomDtoSchema);
 const ReservationListSchema = z.array(ReservationDtoSchema);
@@ -32,14 +35,22 @@ function toSearch(values: Record<string, string | undefined>): string {
   return params.size > 0 ? `?${params.toString()}` : "";
 }
 
+/** One page of the rooms (TASK-016) with the total in `meta`. */
 export function fetchRooms(query: RoomQuery & WindowParams) {
   const suffix = toSearch({
     building: query.building,
     keyword: query.keyword,
     from: query.from,
     to: query.to,
+    page: String(query.page),
+    pageSize: String(query.pageSize),
   });
-  return api.get(`/api/m1/rooms${suffix}`, RoomListSchema);
+  return api.getPage(`/api/m1/rooms${suffix}`, RoomListSchema);
+}
+
+/** Every building with a room the caller may use, for the building filter. */
+export function fetchRoomBuildings() {
+  return api.get("/api/m1/rooms/buildings", RoomBuildingsSchema);
 }
 
 export function fetchRoomSeats(roomId: string, query: { hasPower?: "true" } & WindowParams) {
@@ -75,8 +86,12 @@ export function fetchNextSlot(seatId: string, minutes: number) {
   );
 }
 
-export function fetchMyReservations() {
-  return api.get("/api/m1/reservations/me", ReservationListSchema);
+/** The latest reservations, or with `cursor` the next older ones (TASK-016). */
+export function fetchMyReservations(cursor?: HistoryCursor | null) {
+  const suffix = cursor
+    ? toSearch({ before: cursor.before, beforeId: cursor.beforeId, limit: String(cursor.limit) })
+    : toSearch({ limit: String(MY_RESERVATIONS_FIRST) });
+  return api.get(`/api/m1/reservations/me${suffix}`, ReservationListSchema);
 }
 
 /** The caller's no-shows in the last 30 days (REQ-M1-06). */

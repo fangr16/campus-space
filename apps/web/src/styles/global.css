@@ -350,6 +350,52 @@ a {
   color: var(--color-ink-soft);
 }
 
+/* A page that crashed while drawing (PageErrorBoundary); stands alone, without the shell. */
+.crashed {
+  max-width: 32rem;
+  margin: var(--space-12) auto;
+  padding: var(--space-8);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  text-align: center;
+}
+
+.crashed__title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-lg);
+}
+
+.crashed__text {
+  margin: 0 0 var(--space-6);
+  color: var(--color-ink-soft);
+}
+
+.crashed__actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.crashed__reload {
+  min-height: 40px;
+  padding: 0 var(--space-6);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-ink);
+  color: var(--color-surface);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.crashed__reload:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
 .state {
   padding: var(--space-8);
   text-align: center;

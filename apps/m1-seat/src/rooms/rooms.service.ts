@@ -1,12 +1,14 @@
-import type {
-  JwtPayload,
-  OccupancyQuery,
-  RoomDto,
-  RoomLookupV2,
-  RoomOccupancy,
-  RoomQuery,
-  RoomSeatsResponse,
-  SeatQuery,
+import {
+  type ApiResponse,
+  type JwtPayload,
+  type OccupancyQuery,
+  ok,
+  type RoomDto,
+  type RoomLookupV2,
+  type RoomOccupancy,
+  type RoomQuery,
+  type RoomSeatsResponse,
+  type SeatQuery,
 } from "@campus/contracts";
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { SettingsService } from "../settings/settings.service";
@@ -34,19 +36,29 @@ export class RoomsService {
     return room;
   }
 
-  /** Visible rooms; with a window each room also reports how many seats are free in it. */
-  async listRooms(user: JwtPayload, query: RoomQuery): Promise<RoomDto[]> {
-    const rooms = await this.rooms.findRooms(roomVisibilityFor(user), query);
+  /**
+   * One page of the visible rooms (TASK-016) and how many there are; with a window each room
+   * of the page also reports how many seats are free in it, so only the page is counted.
+   */
+  async listRooms(user: JwtPayload, query: RoomQuery): Promise<ApiResponse<RoomDto[]>> {
+    const { rooms, total } = await this.rooms.findRooms(roomVisibilityFor(user), query);
+    const meta = { total, page: query.page, pageSize: query.pageSize };
     const window = windowOf(query);
-    if (!window) return rooms;
+    if (!window) return ok(rooms, meta);
     const occupied = await this.rooms.countOccupiedSeats(
       rooms.map((r) => r.id),
       window,
     );
-    return rooms.map((room) => ({
+    const counted = rooms.map((room) => ({
       ...room,
       freeSeatCount: room.seatCount - (occupied.get(room.id) ?? 0),
     }));
+    return ok(counted, meta);
+  }
+
+  /** Every building with a room the caller may use, for the building filter. */
+  buildings(user: JwtPayload): Promise<string[]> {
+    return this.rooms.findBuildings(roomVisibilityFor(user));
   }
 
   /**

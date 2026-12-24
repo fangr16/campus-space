@@ -162,6 +162,25 @@ describe("createApiClient edge cases", () => {
   });
 });
 
+describe("createApiClient pages", () => {
+  it("returns the payload with the page meta, and refuses a page without it", async () => {
+    const meta = { total: 41, page: 3, pageSize: 20 };
+    const paged = clientWith(async () =>
+      jsonResponse(200, { success: true, data: { id: "a" }, error: null, meta }),
+    );
+    await expect(paged.client.getPage("/x?page=3", Item)).resolves.toEqual({
+      data: { id: "a" },
+      meta,
+    });
+    const bare = clientWith(async () =>
+      jsonResponse(200, { success: true, data: { id: "a" }, error: null }),
+    );
+    await expect(bare.client.getPage("/x", Item)).rejects.toMatchObject({
+      code: "VALIDATION_FAILED",
+    });
+  });
+});
+
 describe("createApiClient session handling", () => {
   it("drops the session on a 401 even when the body is not JSON", async () => {
     const fetchImpl = async () => new Response("<html>401</html>", { status: 401 });

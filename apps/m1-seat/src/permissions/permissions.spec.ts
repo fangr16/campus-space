@@ -1,4 +1,4 @@
-import { Permission } from "@campus/contracts";
+import { PERMISSIONS_UNAVAILABLE, Permission } from "@campus/contracts";
 import { ForbiddenException, ServiceUnavailableException } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -38,11 +38,17 @@ describe("HttpPermissionClient", () => {
   });
 
   it("reports platform as unavailable when it is not set up, down, failing or garbled", async () => {
+    vi.stubEnv("PLATFORM_BASE_URL", "");
+    const unasked = vi.spyOn(globalThis, "fetch");
     await expect(client.permissionsOf("u1")).rejects.toBeInstanceOf(PermissionsUnavailableError);
+    expect(unasked).not.toHaveBeenCalled();
     vi.stubEnv("PLATFORM_BASE_URL", "http://platform:3001");
     vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new TypeError("refused"));
     await expect(client.permissionsOf("u1")).rejects.toBeInstanceOf(PermissionsUnavailableError);
     reply(500, { success: false });
+    await expect(client.permissionsOf("u1")).rejects.toBeInstanceOf(PermissionsUnavailableError);
+    // A failing status is not trusted even when its body looks like an answer.
+    reply(502, { success: true, data: { userId: "u1", permissions: [Permission.M1_ROOM_MANAGE] } });
     await expect(client.permissionsOf("u1")).rejects.toBeInstanceOf(PermissionsUnavailableError);
     reply(200, { success: true, data: { permissions: "all" } });
     await expect(client.permissionsOf("u1")).rejects.toBeInstanceOf(PermissionsUnavailableError);
@@ -93,6 +99,22 @@ describe("PermissionGuard", () => {
     expect(lookup).not.toHaveBeenCalled();
     await expect(
       guard.canActivate(contextFor(RulesController, RulesController.prototype.save, { sub: "u" })),
+    ).rejects.toMatchObject({
+      status: 503,
+      response: { rule: PERMISSIONS_UNAVAILABLE },
+    });
+    await expect(
+      guard.canActivate(contextFor(RulesController, RulesController.prototype.save, { sub: "u" })),
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  it("lets an unexpected failure through instead of calling it platform being down", async () => {
+    const bug = new TypeError("bug in the lookup");
+    const guard = guardWith(async () => {
+      throw bug;
+    });
+    await expect(
+      guard.canActivate(contextFor(RulesController, RulesController.prototype.save, { sub: "u" })),
+    ).rejects.toBe(bug);
   });
 });

@@ -20,12 +20,12 @@ const role = (patch: Partial<RoleDto> = {}): RoleDto => ({
 
 function setup(found: RoleDto | null = role()) {
   const repository = {
-    listRoles: vi.fn(),
+    listRoles: vi.fn().mockResolvedValue([role()]),
     findRole: vi.fn().mockResolvedValue(found),
     createRole: vi.fn().mockResolvedValue(role()),
     updateRole: vi.fn().mockResolvedValue(role()),
     deleteRole: vi.fn().mockResolvedValue(2),
-    searchUsers: vi.fn(),
+    searchUsers: vi.fn().mockResolvedValue([]),
     setUserRoles: vi.fn(),
     permissionsOf: vi.fn().mockResolvedValue(["m1.room.manage"]),
   };
@@ -58,6 +58,24 @@ describe("RolesService.create", () => {
     repository.createRole.mockRejectedValueOnce(Object.assign(new Error("dup"), { code: "P2002" }));
     expect(await ruleOf(service.create({ code: "librarian", ...edit }))).toBe(RoleRule.CODE_TAKEN);
   });
+
+  it("passes any other database failure on unchanged", async () => {
+    const { service, repository } = setup();
+    const down = Object.assign(new Error("connection lost"), { code: "P1001" });
+    repository.createRole.mockRejectedValueOnce(down);
+    await expect(service.create({ code: "librarian", ...edit })).rejects.toBe(down);
+    repository.createRole.mockRejectedValueOnce(null);
+    await expect(service.create({ code: "librarian", ...edit })).rejects.toBeNull();
+  });
+});
+
+describe("RolesService reads", () => {
+  it("lists roles and finds users as the repository answers", async () => {
+    const { service, repository } = setup();
+    await expect(service.list()).resolves.toEqual([role()]);
+    await expect(service.searchUsers("2023")).resolves.toEqual([]);
+    expect(repository.searchUsers).toHaveBeenCalledWith("2023");
+  });
 });
 
 describe("RolesService.update", () => {
@@ -79,6 +97,13 @@ describe("RolesService.update", () => {
     expect(await ruleOf(service.update("room_manager", { ...edit, name: "改名" }))).toBe(
       RoleRule.BUILT_IN,
     );
+    // A new description is a rename too.
+    expect(
+      await ruleOf(
+        service.update("room_manager", { ...edit, name: "教室管理员", description: "新" }),
+      ),
+    ).toBe(RoleRule.BUILT_IN);
+    expect(repository.updateRole).toHaveBeenCalledOnce();
   });
 
   it("keeps the administrator role as it is, and answers 404 for an unknown role", async () => {
@@ -122,6 +147,15 @@ describe("RolesService.setUserRoles", () => {
     expect(await ruleOf(service.setUserRoles("u1", ["librarian"]))).toBe(RoleRule.UNKNOWN_ROLE);
     repository.setUserRoles.mockRejectedValueOnce(new UserNotFoundError());
     await expect(service.setUserRoles("nope", [])).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("passes any other failure on instead of reporting it as a refused rule", async () => {
+    const { service, repository } = setup();
+    const down = Object.assign(new Error("connection lost"), { code: "P1001" });
+    repository.setUserRoles.mockRejectedValueOnce(down);
+    await expect(service.setUserRoles("u1", ["librarian"])).rejects.toBe(down);
+    repository.setUserRoles.mockRejectedValueOnce(null);
+    await expect(service.setUserRoles("u1", [])).rejects.toBeNull();
   });
 
   it("reports what a user may do right now", async () => {

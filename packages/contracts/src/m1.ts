@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PageQuerySchema } from "./envelope";
 import { SeatStatusSourceSchema } from "./seat-status";
 
 /** "HH:mm" 24-hour clock, used for room opening hours (REQ-M1-02). */
@@ -155,15 +156,29 @@ function checkWindow(value: { from?: string; to?: string }, ctx: z.RefinementCtx
   }
 }
 
-/** Query string for GET /api/m1/rooms. All fields optional; strings are coerced. */
+/** Rooms per page of the students' room list (组长 2026-12-24: 每页 20 间). */
+export const ROOMS_PAGE_SIZE = 20;
+/** Highest page asked for; far beyond any campus, low enough that the offset stays an integer. */
+export const MAX_ROOM_PAGE = 10_000;
+
+/**
+ * Query string for GET /api/m1/rooms. All fields optional; strings are coerced. One page of the
+ * rooms comes back with `meta` {total, page, pageSize} in the envelope (TASK-016); page and
+ * pageSize default to 1 and 20, pageSize at most 100.
+ */
 export const RoomQuerySchema = z
   .object({
     building: z.string().trim().min(1).max(50).optional(),
     keyword: z.string().trim().min(1).max(50).optional(),
     ...windowQueryFields,
+    ...PageQuerySchema.shape,
+    page: z.coerce.number().int().positive().max(MAX_ROOM_PAGE).default(1),
   })
   .superRefine(checkWindow);
 export type RoomQuery = z.infer<typeof RoomQuerySchema>;
+
+/** GET /api/m1/rooms/buildings: every building with a room the caller may use, in order. */
+export const RoomBuildingsSchema = z.array(z.string());
 
 const booleanFromQuery = z
   .union([z.boolean(), z.enum(["true", "false", "1", "0"])])
@@ -311,6 +326,28 @@ export const CreateReservationRequestSchema = z.object({
   to: z.string().datetime({ offset: true }),
 });
 export type CreateReservationRequest = z.infer<typeof CreateReservationRequestSchema>;
+
+/** "我的预约" shows this many first, then this many more each time (组长 2026-12-24). */
+export const MY_RESERVATIONS_FIRST = 100;
+export const MY_RESERVATIONS_MORE = 50;
+
+/**
+ * GET /api/m1/reservations/me?limit=&before=&beforeId= (TASK-016): the caller's reservations,
+ * latest start first, at most `limit` (default 100). `before` and `beforeId` name the last one
+ * already shown; only reservations after it in that order come back, so two that start at the
+ * same moment are neither skipped nor repeated. A shorter answer than `limit` is the end.
+ */
+export const MyReservationsQuerySchema = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(MY_RESERVATIONS_FIRST).default(MY_RESERVATIONS_FIRST),
+    before: z.string().datetime({ offset: true }).optional(),
+    beforeId: z.string().min(1).max(100).optional(),
+  })
+  .refine((q) => (q.before === undefined) === (q.beforeId === undefined), {
+    message: "before and beforeId come together",
+    path: ["beforeId"],
+  });
+export type MyReservationsQuery = z.infer<typeof MyReservationsQuerySchema>;
 
 /**
  * GET /api/m1/reservations/next-slot?seatId=&minutes= (REQ-M1-07 再次预约): the earliest window

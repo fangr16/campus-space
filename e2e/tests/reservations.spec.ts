@@ -192,10 +192,11 @@ test.describe("search and history (REQ-M1-07)", () => {
     page,
   }) => {
     const token = await login(page);
-    const all = await page.request.get(`${API}/api/m1/rooms`, auth(token));
-    const inYifu = ((await all.json()) as { data: Array<{ building: string }> }).data.filter(
-      (r) => r.building === "逸夫楼",
-    ).length;
+    const all = await page.request.get(
+      `${API}/api/m1/rooms?building=${encodeURIComponent("逸夫楼")}`,
+      auth(token),
+    );
+    const inYifu = ((await all.json()) as { meta: { total: number } }).meta.total;
     expect(inYifu).toBeGreaterThan(0);
 
     const buildings = page.locator(".rooms-buildings");
@@ -212,5 +213,52 @@ test.describe("search and history (REQ-M1-07)", () => {
     await page.locator(".m1-head__crumb").getByRole("link", { name: "自习室" }).click();
     await expect(cards).toHaveCount(inYifu);
     await expect(buildings.locator(".ant-segmented-item-selected")).toContainText("逸夫楼");
+  });
+
+  test("the room list pages by 20, keeps the page in the address and starts over on a new filter (TASK-016)", async ({
+    page,
+  }) => {
+    const token = await login(page);
+    // The demo data has a handful of rooms; 45 made-up ones show the page numbers without adding
+    // rooms that could never be deleted again. The server's paging is in rooms.int-spec.ts.
+    const real = await page.request.get(`${API}/api/m1/rooms?keyword=LIB-301`, auth(token));
+    const sample = ((await real.json()) as { data: Record<string, unknown>[] }).data[0];
+    await page.route(/\/api\/m1\/rooms\?/, async (route) => {
+      const url = new URL(route.request().url());
+      const pageNo = Number(url.searchParams.get("page"));
+      const rooms = Array.from({ length: 45 }, (_, i) => ({
+        ...sample,
+        id: `fake-${i + 1}`,
+        code: `F-${String(i + 1).padStart(2, "0")}`,
+        name: `假的自习室 ${i + 1}`,
+      })).slice((pageNo - 1) * 20, pageNo * 20);
+      await route.fulfill({
+        json: {
+          success: true,
+          data: rooms,
+          error: null,
+          meta: { total: 45, page: pageNo, pageSize: 20 },
+        },
+      });
+    });
+    await page.reload();
+    const cards = page.locator(".room-card");
+    await expect(cards).toHaveCount(20);
+    await expect(page.locator(".rooms-pages")).toContainText("共 45 间");
+
+    await page.locator(".rooms-pages").getByTitle("2").click();
+    await expect(page).toHaveURL(/page=2/);
+    await expect(cards.first()).toHaveAttribute("data-room-code", "F-21");
+    await page.reload();
+    await expect(cards.first()).toHaveAttribute("data-room-code", "F-21");
+
+    await page.locator(".rooms-pages").getByTitle("3").click();
+    await expect(cards).toHaveCount(5);
+    await page.goBack();
+    await expect(page).toHaveURL(/page=2/);
+
+    await page.locator(".rooms-buildings").getByText("图书馆").click();
+    await expect(page).not.toHaveURL(/page=/);
+    await expect(cards.first()).toHaveAttribute("data-room-code", "F-01");
   });
 });

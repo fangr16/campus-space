@@ -10,8 +10,9 @@ import {
   describeViolations,
   formatClock,
   groupReservations,
-  HISTORY_LIMIT,
   historyStatus,
+  mergePages,
+  nextHistoryCursor,
   rebookLink,
   whyNotCancel,
 } from "./my-reservations.model";
@@ -61,9 +62,44 @@ describe("groupReservations", () => {
     expect(groups.history.map((r) => r.id)).toEqual([cancelled.id, finished.id]);
   });
 
-  it("caps history", () => {
-    const many = Array.from({ length: HISTORY_LIMIT + 5 }, (_, i) => reservation(-i - 2, -i - 1));
-    expect(groupReservations(many, now).history).toHaveLength(HISTORY_LIMIT);
+  it("keeps every loaded reservation in the history", () => {
+    const many = Array.from({ length: 130 }, (_, i) => reservation(-i - 2, -i - 1));
+    expect(groupReservations(many, now).history).toHaveLength(130);
+  });
+});
+
+describe("older pages of the history (TASK-016)", () => {
+  const page = (n: number) => Array.from({ length: n }, (_, i) => reservation(-i - 2, -i - 1));
+
+  it("asks for 50 more after a full first page of 100, from its last reservation", () => {
+    const first = page(100);
+    const last = first[99];
+    expect(nextHistoryCursor([first])).toEqual({
+      before: last?.from,
+      beforeId: last?.id,
+      limit: 50,
+    });
+    expect(nextHistoryCursor([first, page(50)])).toMatchObject({ limit: 50 });
+  });
+
+  it("stops after a page shorter than it asked for, or before anything loaded", () => {
+    expect(nextHistoryCursor([page(99)])).toBeUndefined();
+    expect(nextHistoryCursor([page(100), page(49)])).toBeUndefined();
+    expect(nextHistoryCursor([page(100), []])).toBeUndefined();
+    expect(nextHistoryCursor([])).toBeUndefined();
+    expect(nextHistoryCursor([[]])).toBeUndefined();
+  });
+
+  it("merges pages keeping each reservation once, in order", () => {
+    const a = reservation(-2, -1);
+    const b = reservation(-4, -3);
+    const c = reservation(-6, -5);
+    expect(
+      mergePages([
+        [a, b],
+        [b, c],
+      ]).map((r) => r.id),
+    ).toEqual([a.id, b.id, c.id]);
   });
 });
 

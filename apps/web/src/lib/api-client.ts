@@ -1,4 +1,10 @@
-import { type ApiError, type ApiResponse, apiResponseSchema, ErrorCode } from "@campus/contracts";
+import {
+  type ApiError,
+  type ApiResponse,
+  apiResponseSchema,
+  ErrorCode,
+  type PaginationMeta,
+} from "@campus/contracts";
 import type { z } from "zod";
 
 /** Error thrown for any non-success envelope or transport failure. UI branches on `code`. */
@@ -38,6 +44,17 @@ export function createApiClient(options: ApiClientOptions) {
     body?: unknown,
     extraHeaders: Record<string, string> = {},
   ): Promise<z.infer<T>> {
+    return (await exchange(method, path, schema, body, extraHeaders)).data as z.infer<T>;
+  }
+
+  /** One round trip: the success envelope, or an ApiClientError. */
+  async function exchange<T extends z.ZodTypeAny>(
+    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+    path: string,
+    schema: T,
+    body?: unknown,
+    extraHeaders: Record<string, string> = {},
+  ): Promise<ApiResponse<z.infer<T>>> {
     const headers: Record<string, string> = { ...extraHeaders, accept: "application/json" };
     if (body !== undefined) headers["content-type"] = "application/json";
     const token = options.getToken();
@@ -61,13 +78,28 @@ export function createApiClient(options: ApiClientOptions) {
       const err = envelope.error ?? { code: ErrorCode.INTERNAL, message: "unknown error" };
       throw new ApiClientError(err.code, err.message, response.status, err.details);
     }
-    return envelope.data as z.infer<T>;
+    return envelope;
   }
 
   return {
     /** `headers` carries credentials that are not the user's session, such as a screen key. */
     get: <T extends z.ZodTypeAny>(path: string, schema: T, headers?: Record<string, string>) =>
       request("GET", path, schema, undefined, headers),
+    /** A paged list: the payload with the page, page size and total the server reports. */
+    getPage: async <T extends z.ZodTypeAny>(
+      path: string,
+      schema: T,
+    ): Promise<{ data: z.infer<T>; meta: PaginationMeta }> => {
+      const envelope = await exchange("GET", path, schema);
+      if (!envelope.meta) {
+        throw new ApiClientError(
+          ErrorCode.VALIDATION_FAILED,
+          "a paged answer came without meta",
+          200,
+        );
+      }
+      return { data: envelope.data as z.infer<T>, meta: envelope.meta };
+    },
     post: <T extends z.ZodTypeAny>(path: string, schema: T, body: unknown) =>
       request("POST", path, schema, body),
     put: <T extends z.ZodTypeAny>(path: string, schema: T, body: unknown) =>

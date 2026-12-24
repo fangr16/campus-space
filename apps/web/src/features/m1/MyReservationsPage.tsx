@@ -1,6 +1,6 @@
 import type { ReservationDto } from "@campus/contracts";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App as AntApp, Table, Tag } from "antd";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { App as AntApp, Button, Table, Tag } from "antd";
 import { Link } from "react-router";
 import { cancelReservation, fetchMyReservations, fetchMyViolations, fetchSettings } from "./api";
 import { LoadError } from "./LoadError";
@@ -8,8 +8,11 @@ import { M1Page } from "./M1Page";
 import {
   describeViolations,
   groupReservations,
+  type HistoryCursor,
   type HistoryTone,
   historyStatus,
+  mergePages,
+  nextHistoryCursor,
   rebookLink,
 } from "./my-reservations.model";
 import { describeError, formatWindow, parseFormSettings } from "./reservation.model";
@@ -25,15 +28,18 @@ const TONE_COLOR: Record<HistoryTone, string> = {
 /**
  * REQ-M1-04 (cancel), REQ-M1-05 (check in) and the list half of REQ-M1-07: what is coming up,
  * as cards with their actions, and a folded history whose rows book the same seat again
- * (REQ-M1-07), in design B (REQ-M1-13).
+ * (REQ-M1-07), in design B (REQ-M1-13). The latest 100 come first; older ones load 50 at a
+ * time on request (TASK-016).
  */
 export function MyReservationsPage() {
   const { message } = AntApp.useApp();
   const queryClient = useQueryClient();
   const now = useNow();
-  const reservations = useQuery({
-    queryKey: ["m1", "reservations", "me"],
-    queryFn: fetchMyReservations,
+  const reservations = useInfiniteQuery({
+    queryKey: ["m1", "reservations", "me", "pages"],
+    queryFn: ({ pageParam }) => fetchMyReservations(pageParam),
+    initialPageParam: null as HistoryCursor | null,
+    getNextPageParam: (_last, pages) => nextHistoryCursor(pages),
     // A page left open picks up check-ins, cancellations and no-shows when the student returns.
     refetchOnWindowFocus: true,
   });
@@ -52,7 +58,7 @@ export function MyReservationsPage() {
     },
   });
 
-  const groups = groupReservations(reservations.data ?? [], now);
+  const groups = groupReservations(mergePages(reservations.data?.pages ?? []), now);
 
   return (
     <M1Page labelledBy="my-reservations-title" className="reservations-page">
@@ -119,7 +125,7 @@ export function MyReservationsPage() {
       {groups.history.length > 0 ? (
         <details className="reservations-history m1-card">
           <summary className="reservations__title">
-            历史记录 <small>最近 {groups.history.length} 条</small>
+            历史记录 <small>{groups.history.length} 条</small>
           </summary>
           <Table<ReservationDto>
             rowKey="id"
@@ -160,6 +166,21 @@ export function MyReservationsPage() {
               },
             ]}
           />
+          <div className="reservations-history__more">
+            {reservations.hasNextPage ? (
+              <Button
+                onClick={() => reservations.fetchNextPage()}
+                loading={reservations.isFetchingNextPage}
+              >
+                加载更早的预约
+              </Button>
+            ) : (
+              <p>以上是你的全部预约。</p>
+            )}
+            {reservations.isFetchNextPageError ? (
+              <p role="alert">没有加载出来，请再点一次。</p>
+            ) : null}
+          </div>
         </details>
       ) : null}
     </M1Page>

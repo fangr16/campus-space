@@ -1,5 +1,6 @@
 import type { ReservationDto } from "@campus/contracts";
 import { Injectable } from "@nestjs/common";
+import type { Prisma } from "../../generated/prisma";
 import { PrismaService } from "../prisma/prisma.service";
 
 export interface SeatForReservation {
@@ -239,12 +240,24 @@ export class ReservationsRepository {
     return toDto(row);
   }
 
-  async listByUser(userId: string): Promise<ReservationDto[]> {
+  /**
+   * The user's reservations, latest start first and by id among equal starts, at most `limit`;
+   * with `after`, only those that come after it in that order (TASK-016).
+   */
+  async listByUser(
+    userId: string,
+    limit: number,
+    after?: { from: Date; id: string },
+  ): Promise<ReservationDto[]> {
+    const where: Prisma.ReservationWhereInput = { userId };
+    if (after) {
+      where.OR = [{ from: { lt: after.from } }, { from: after.from, id: { lt: after.id } }];
+    }
     const rows = await this.prisma.reservation.findMany({
-      where: { userId },
-      orderBy: { from: "desc" },
+      where,
+      orderBy: [{ from: "desc" }, { id: "desc" }],
       include: RESERVATION_INCLUDE,
-      take: 100,
+      take: limit,
     });
     return rows.map(toDto);
   }

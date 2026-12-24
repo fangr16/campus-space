@@ -1,20 +1,30 @@
-/** Search state of the room list kept in the URL (REQ-M1-07), so the floor plan links back to it. */
+/**
+ * Search state of the room list kept in the URL (REQ-M1-07), so the floor plan links back to it.
+ * `page` is 1-based (TASK-016, 组长 2026-12-24: 页码写进网址).
+ */
 export interface RoomSearch {
   keyword: string;
   building: string;
+  page: number;
 }
 
 const PARAM_KEYWORD = "q";
 const PARAM_BUILDING = "building";
+const PARAM_PAGE = "page";
 
 export function readRoomSearch(params: URLSearchParams): RoomSearch {
+  const page = Number(params.get(PARAM_PAGE));
   return {
     keyword: (params.get(PARAM_KEYWORD) ?? "").trim(),
     building: params.get(PARAM_BUILDING) ?? "",
+    page: Number.isInteger(page) && page > 1 ? page : 1,
   };
 }
 
-/** New params with `change` applied; an empty value removes its param, others are kept. */
+/**
+ * New params with `change` applied; an empty value removes its param, others are kept. A new
+ * keyword or building starts again from the first page; page 1 is left out of the URL.
+ */
 export function writeRoomSearch(
   params: URLSearchParams,
   change: Partial<RoomSearch>,
@@ -27,26 +37,32 @@ export function writeRoomSearch(
   };
   set(PARAM_KEYWORD, change.keyword?.trim());
   set(PARAM_BUILDING, change.building);
+  if (change.page !== undefined) set(PARAM_PAGE, change.page > 1 ? String(change.page) : "");
+  else if (change.keyword !== undefined || change.building !== undefined) next.delete(PARAM_PAGE);
   return next;
 }
 
 /**
- * The buildings to filter by, in Chinese collation order: those of the listed rooms, plus the
- * chosen one even when the keyword leaves none of its rooms, so it can still be switched off.
+ * The buildings to filter by, in Chinese collation order: every building the caller may use,
+ * plus the chosen one even when it no longer has a room, so it can still be switched off.
  */
-export function buildingOptions(
-  rooms: ReadonlyArray<{ building: string }>,
-  chosen: string,
-): string[] {
-  const names = new Set(rooms.map((room) => room.building));
+export function buildingOptions(buildings: readonly string[], chosen: string): string[] {
+  const names = new Set(buildings);
   if (chosen) names.add(chosen);
   return [...names].sort((a, b) => a.localeCompare(b, "zh-CN"));
 }
 
-/** The rooms in the chosen building, or all of them when none is chosen. */
-export function inBuilding<T extends { building: string }>(
-  rooms: ReadonlyArray<T>,
-  building: string,
-): T[] {
-  return building ? rooms.filter((room) => room.building === building) : [...rooms];
+/** Pages needed for `total` rooms; at least 1, so an empty list is page 1 of 1. */
+export function pageCount(total: number, pageSize: number): number {
+  return Math.max(1, Math.ceil(total / pageSize));
+}
+
+/** What to say when a page has no room, by what the student searched for. */
+export function emptyListText(search: Pick<RoomSearch, "keyword" | "building">): string {
+  if (search.building && search.keyword) {
+    return `${search.building}没有和"${search.keyword}"匹配的自习室，看看别的楼吧。`;
+  }
+  if (search.building) return `${search.building}没有你能用的自习室，看看别的楼吧。`;
+  if (search.keyword) return "没有匹配的自习室，换个关键词试试。";
+  return "现在没有你能用的自习室。";
 }

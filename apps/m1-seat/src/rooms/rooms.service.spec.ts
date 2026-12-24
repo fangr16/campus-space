@@ -37,7 +37,8 @@ const window = { from: "2026-11-10T02:00:00.000Z", to: "2026-11-10T04:00:00.000Z
 
 function serviceWith(rooms: RoomDto[]) {
   const repo = {
-    findRooms: vi.fn(async () => rooms),
+    findRooms: vi.fn(async () => ({ rooms, total: rooms.length + 40 })),
+    findBuildings: vi.fn(async () => ["图书馆", "逸夫楼"]),
     findRoomById: vi.fn(async (id: string) => rooms.find((r) => r.id === id) ?? null),
     findRoomLookup: vi.fn(async (id: string) => {
       const room = rooms.find((r) => r.id === id);
@@ -85,26 +86,36 @@ function serviceWith(rooms: RoomDto[]) {
   };
 }
 
+const firstPage = { page: 1, pageSize: 20 };
+
 describe("RoomsService.listRooms", () => {
-  it("passes the caller's visibility and query to the repository", async () => {
+  it("passes the caller's visibility and query to the repository and says how many match", async () => {
     const { service, repo } = serviceWith([csRoom]);
-    await service.listRooms(student, { building: "逸夫楼" });
+    const answer = await service.listRooms(student, { building: "逸夫楼", page: 3, pageSize: 20 });
     expect(repo.findRooms).toHaveBeenCalledWith(
       { all: false, departmentIds: ["CS"] },
-      { building: "逸夫楼" },
+      { building: "逸夫楼", page: 3, pageSize: 20 },
     );
+    expect(answer).toMatchObject({ success: true, meta: { total: 41, page: 3, pageSize: 20 } });
+  });
+
+  it("lists the buildings the caller may use", async () => {
+    const { service, repo } = serviceWith([csRoom]);
+    await expect(service.buildings(student)).resolves.toEqual(["图书馆", "逸夫楼"]);
+    expect(repo.findBuildings).toHaveBeenCalledWith({ all: false, departmentIds: ["CS"] });
   });
 });
 
 describe("RoomsService.listRooms with a window", () => {
   it("adds freeSeatCount from the occupied-seat count and leaves it out otherwise", async () => {
     const { service, repo } = serviceWith([csRoom]);
-    const plain = await service.listRooms(student, {});
-    expect(plain[0]?.freeSeatCount).toBeUndefined();
+    const plain = await service.listRooms(student, firstPage);
+    expect(plain.data?.[0]?.freeSeatCount).toBeUndefined();
     expect(repo.countOccupiedSeats).not.toHaveBeenCalled();
 
-    const windowed = await service.listRooms(student, window);
-    expect(windowed[0]?.freeSeatCount).toBe(1);
+    const windowed = await service.listRooms(student, { ...window, ...firstPage });
+    expect(windowed.data?.[0]?.freeSeatCount).toBe(1);
+    expect(windowed.meta).toEqual({ total: 41, ...firstPage });
     expect(repo.countOccupiedSeats).toHaveBeenCalledWith(["r-cs"], {
       from: new Date(window.from),
       to: new Date(window.to),

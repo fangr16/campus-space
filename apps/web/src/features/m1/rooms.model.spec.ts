@@ -1,40 +1,81 @@
 import { describe, expect, it } from "vitest";
-import { buildingOptions, inBuilding, readRoomSearch, writeRoomSearch } from "./rooms.model";
-
-const rooms = [
-  { id: "a", building: "逸夫楼" },
-  { id: "b", building: "图书馆" },
-  { id: "c", building: "图书馆" },
-];
+import {
+  buildingOptions,
+  emptyListText,
+  pageCount,
+  readRoomSearch,
+  writeRoomSearch,
+} from "./rooms.model";
 
 describe("room search in the URL", () => {
-  it("reads the keyword and building, empty when absent", () => {
-    expect(readRoomSearch(new URLSearchParams("q=+301+&building=图书馆"))).toEqual({
+  it("reads the keyword, building and page, with defaults when absent or broken", () => {
+    expect(readRoomSearch(new URLSearchParams("q=+301+&building=图书馆&page=3"))).toEqual({
       keyword: "301",
       building: "图书馆",
+      page: 3,
     });
-    expect(readRoomSearch(new URLSearchParams(""))).toEqual({ keyword: "", building: "" });
+    expect(readRoomSearch(new URLSearchParams(""))).toEqual({
+      keyword: "",
+      building: "",
+      page: 1,
+    });
+    for (const page of ["0", "-2", "1.5", "x"]) {
+      expect(readRoomSearch(new URLSearchParams(`page=${page}`)).page).toBe(1);
+    }
   });
 
   it("writes only what changed, removes emptied values and keeps the time window", () => {
     const params = new URLSearchParams("date=2026-11-10&start=10:00&q=301");
     const next = writeRoomSearch(params, { building: "图书馆" });
-    expect(readRoomSearch(next)).toEqual({ keyword: "301", building: "图书馆" });
+    expect(readRoomSearch(next)).toEqual({ keyword: "301", building: "图书馆", page: 1 });
     expect(next.get("start")).toBe("10:00");
     expect(writeRoomSearch(next, { keyword: "  ", building: "" }).toString()).toBe(
       "date=2026-11-10&start=10%3A00",
     );
   });
+
+  it("keeps the page in the URL, and starts again from page 1 on a new search", () => {
+    const onThree = writeRoomSearch(new URLSearchParams("building=图书馆"), { page: 3 });
+    expect(onThree.get("page")).toBe("3");
+    expect(writeRoomSearch(onThree, { page: 1 }).has("page")).toBe(false);
+    expect(writeRoomSearch(onThree, { building: "逸夫楼" }).has("page")).toBe(false);
+    expect(writeRoomSearch(onThree, { keyword: "301" }).has("page")).toBe(false);
+    // A change of page alone keeps the search.
+    expect(readRoomSearch(writeRoomSearch(onThree, { page: 2 }))).toMatchObject({
+      building: "图书馆",
+      page: 2,
+    });
+  });
 });
 
-describe("buildingOptions and inBuilding", () => {
-  it("lists each building once, keeping the chosen one even when no listed room is in it", () => {
-    expect(buildingOptions(rooms, "")).toEqual(["图书馆", "逸夫楼"]);
-    expect(buildingOptions(rooms.slice(1), "逸夫楼")).toEqual(["图书馆", "逸夫楼"]);
+describe("buildingOptions", () => {
+  it("lists every building once in Chinese order, keeping the chosen one", () => {
+    expect(buildingOptions(["逸夫楼", "图书馆"], "")).toEqual(["图书馆", "逸夫楼"]);
+    expect(buildingOptions(["图书馆"], "逸夫楼")).toEqual(["图书馆", "逸夫楼"]);
+    expect(buildingOptions(["图书馆"], "图书馆")).toEqual(["图书馆"]);
   });
+});
 
-  it("keeps the rooms of the chosen building, or all when none is chosen", () => {
-    expect(inBuilding(rooms, "图书馆").map((r) => r.id)).toEqual(["b", "c"]);
-    expect(inBuilding(rooms, "").map((r) => r.id)).toEqual(["a", "b", "c"]);
+describe("pageCount", () => {
+  it("rounds up and never says zero pages", () => {
+    expect(pageCount(25, 20)).toBe(2);
+    expect(pageCount(40, 20)).toBe(2);
+    expect(pageCount(41, 20)).toBe(3);
+    expect(pageCount(0, 20)).toBe(1);
+  });
+});
+
+describe("emptyListText", () => {
+  it("names what the student searched for", () => {
+    expect(emptyListText({ building: "图书馆", keyword: "301" })).toBe(
+      '图书馆没有和"301"匹配的自习室，看看别的楼吧。',
+    );
+    expect(emptyListText({ building: "图书馆", keyword: "" })).toBe(
+      "图书馆没有你能用的自习室，看看别的楼吧。",
+    );
+    expect(emptyListText({ building: "", keyword: "301" })).toBe(
+      "没有匹配的自习室，换个关键词试试。",
+    );
+    expect(emptyListText({ building: "", keyword: "" })).toBe("现在没有你能用的自习室。");
   });
 });

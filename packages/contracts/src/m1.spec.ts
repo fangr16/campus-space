@@ -2,13 +2,18 @@ import { describe, expect, it } from "vitest";
 import {
   CheckInRequestSchema,
   ClockTimeSchema,
+  isCoveredBy,
+  MY_RESERVATIONS_FIRST,
+  MyReservationsQuerySchema,
   OccupancyQuerySchema,
+  ROOMS_PAGE_SIZE,
   RoomLookupSchema,
   RoomLookupV2Schema,
   RoomOccupancySchema,
   RoomQuerySchema,
   RoomScreenSchema,
   SeatQuerySchema,
+  squaredDistance,
 } from "./m1";
 
 describe("room lookup contracts", () => {
@@ -76,6 +81,8 @@ describe("window query (REQ-M1-11)", () => {
       from,
       to,
       keyword: "lib",
+      page: 1,
+      pageSize: 20,
     });
   });
 
@@ -105,8 +112,52 @@ describe("window query (REQ-M1-11)", () => {
 
 describe("RoomQuerySchema", () => {
   it("trims keyword and drops empty strings", () => {
-    expect(RoomQuerySchema.parse({ keyword: "  图书馆 " })).toEqual({ keyword: "图书馆" });
+    expect(RoomQuerySchema.parse({ keyword: "  图书馆 " })).toEqual({
+      keyword: "图书馆",
+      page: 1,
+      pageSize: 20,
+    });
     expect(RoomQuerySchema.safeParse({ keyword: "   " }).success).toBe(false);
+  });
+
+  it("reads the page from the query string, 20 rooms by default, at most 100 (TASK-016)", () => {
+    expect(RoomQuerySchema.parse({ page: "3", pageSize: "50" })).toMatchObject({
+      page: 3,
+      pageSize: 50,
+    });
+    expect(RoomQuerySchema.parse({}).pageSize).toBe(ROOMS_PAGE_SIZE);
+    expect(RoomQuerySchema.parse({ page: "10000" }).page).toBe(10_000);
+    const bad = [
+      { page: "0" },
+      { page: "1.5" },
+      { page: "10001" },
+      { pageSize: "101" },
+      { pageSize: "0" },
+    ];
+    for (const query of bad) {
+      expect(RoomQuerySchema.safeParse(query).success).toBe(false);
+    }
+  });
+});
+
+describe("MyReservationsQuerySchema (TASK-016)", () => {
+  it("gives 100 by default and takes a cursor only as a pair", () => {
+    expect(MyReservationsQuerySchema.parse({})).toEqual({ limit: MY_RESERVATIONS_FIRST });
+    expect(
+      MyReservationsQuerySchema.parse({
+        limit: "50",
+        before: "2026-12-01T02:00:00.000Z",
+        beforeId: "r1",
+      }),
+    ).toEqual({ limit: 50, before: "2026-12-01T02:00:00.000Z", beforeId: "r1" });
+    expect(
+      MyReservationsQuerySchema.safeParse({ before: "2026-12-01T02:00:00.000Z" }).success,
+    ).toBe(false);
+    expect(MyReservationsQuerySchema.safeParse({ beforeId: "r1" }).success).toBe(false);
+    expect(MyReservationsQuerySchema.safeParse({ limit: "101" }).success).toBe(false);
+    expect(
+      MyReservationsQuerySchema.safeParse({ before: "yesterday", beforeId: "r1" }).success,
+    ).toBe(false);
   });
 });
 
@@ -172,5 +223,21 @@ describe("check-in contracts (REQ-M1-05)", () => {
     };
     expect(RoomScreenSchema.parse(screen)).toEqual(screen);
     expect(RoomScreenSchema.safeParse({ ...screen, code: "4291" }).success).toBe(false);
+  });
+});
+
+describe("seat power (REQ-M1-10)", () => {
+  it("measures squared grid distance without rounding", () => {
+    expect(squaredDistance({ x: 1, y: 2 }, { x: 4, y: 6 })).toBe(25);
+    expect(squaredDistance({ x: 4, y: 6 }, { x: 1, y: 2 })).toBe(25);
+    expect(squaredDistance({ x: 3, y: 3 }, { x: 3, y: 3 })).toBe(0);
+  });
+
+  it("covers a seat inside the outlet's reach, its boundary included", () => {
+    const outlet = { x: 0, y: 0, range: 5 };
+    expect(isCoveredBy({ x: 3, y: 4 }, outlet)).toBe(true);
+    expect(isCoveredBy({ x: 2, y: 2 }, outlet)).toBe(true);
+    expect(isCoveredBy({ x: 4, y: 4 }, outlet)).toBe(false);
+    expect(isCoveredBy({ x: 0, y: 0 }, { x: 0, y: 0, range: 0 })).toBe(true);
   });
 });

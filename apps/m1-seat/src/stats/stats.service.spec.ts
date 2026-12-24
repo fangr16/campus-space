@@ -114,6 +114,8 @@ describe("StatsService.room", () => {
       { key: "s1", outcome: "noShow", n: 1, plannedHours: 1, usedHours: 0 },
     ]);
     const stats = await service.room("a", { from: "2026-12-09", to: "2026-12-09" });
+    expect(repository.rooms).toHaveBeenCalledWith({ roomId: "a" });
+    expect(repository.roomPlan).toHaveBeenCalledWith("a");
     expect(repository.outcomes).toHaveBeenCalledWith(
       expect.objectContaining({ to: new Date("2026-12-09T16:00:00.000Z") }),
       { roomId: "a" },
