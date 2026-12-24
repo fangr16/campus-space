@@ -31,17 +31,6 @@ export function stepZoom(current: number, direction: 1 | -1): number {
   return ZOOM_LEVELS[next] ?? 1;
 }
 
-/** Grid lines every unit, used as a faint backdrop so positions read as a plan. */
-export function gridLines(room: Pick<RoomDto, "width" | "height">): {
-  vertical: number[];
-  horizontal: number[];
-} {
-  return {
-    vertical: Array.from({ length: room.width + 1 }, (_, i) => i),
-    horizontal: Array.from({ length: room.height + 1 }, (_, i) => i),
-  };
-}
-
 export function outletKindLabel(kind: PowerOutletDto["kind"]): string {
   return kind === "RAIL" ? "导轨插座" : "固定插座";
 }
@@ -71,7 +60,7 @@ export const STATE_LABEL: Record<SeatAvailabilityState, string> = {
 
 const SOURCE_LABEL = {
   M1_RESERVATION: "已被预约",
-  M2_ROOM_BOOKING: "整教室预约占用",
+  M2_ROOM_BOOKING: "被整间借用",
   M3_REPAIR: "维修中",
 } as const;
 

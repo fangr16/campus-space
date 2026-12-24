@@ -1,0 +1,1126 @@
+/*
+ * M1 design B「安静自习」(REQ-M1-13): a sage page, white cards with generous radii, seats drawn
+ * as desks with a chair, honey for power. Everything is scoped under .m1 so the shared shell
+ * and the other modules keep tokens.css. SVG geometry on the floor plan is in grid units.
+ */
+.shell:has(.m1) {
+  background: oklch(96.6% 0.012 165);
+}
+
+.m1 {
+  --m1-surface: oklch(100% 0 0);
+  --m1-sunken: oklch(97.6% 0.008 165);
+  --m1-ink: oklch(30% 0.035 170);
+  --m1-soft: oklch(50% 0.025 170);
+  --m1-line: oklch(90% 0.015 165);
+  --m1-green: oklch(55% 0.1 168);
+  --m1-green-strong: oklch(42% 0.08 170);
+  --m1-green-soft: oklch(94% 0.035 168);
+  --m1-honey: oklch(74% 0.13 70);
+  --m1-honey-soft: oklch(95.5% 0.04 80);
+  --m1-taken: oklch(93% 0.006 165);
+  --m1-taken-ink: oklch(66% 0.015 170);
+  --m1-blocked: oklch(94.5% 0.025 25);
+  --m1-blocked-ink: oklch(52% 0.12 25);
+  --m1-radius-lg: 24px;
+  --m1-radius: 16px;
+  --m1-radius-sm: 12px;
+  --m1-shadow: 0 1px 1px oklch(30% 0.035 170 / 0.04), 0 14px 34px -26px oklch(30% 0.035 170 / 0.55);
+
+  color: var(--m1-ink);
+  display: grid;
+  gap: var(--space-4);
+}
+
+.m1 a {
+  color: var(--m1-green-strong);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.m1-num {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* ---- page head ---- */
+.m1-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+}
+
+.m1-head__crumb {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--m1-soft);
+}
+
+.m1-head__title {
+  margin: var(--space-1) 0 0;
+  font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.1rem);
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.m1-head__lede {
+  margin: var(--space-1) 0 0;
+  color: var(--m1-soft);
+  max-width: 60ch;
+}
+
+.m1-head .rooms-search {
+  width: min(320px, 100%);
+}
+
+.m1-card {
+  background: var(--m1-surface);
+  border-radius: var(--m1-radius-lg);
+  box-shadow: var(--m1-shadow);
+  padding: var(--space-4) var(--space-4) var(--space-4);
+  min-width: 0;
+}
+
+/* ---- time bar: day chips and a strip of starts with free-seat bars ---- */
+.m1 .time-bar {
+  margin: 0;
+  border: 0;
+  min-width: 0;
+  background: var(--m1-surface);
+  border-radius: var(--m1-radius-lg);
+  box-shadow: var(--m1-shadow);
+  padding: var(--space-4) var(--space-4) var(--space-3);
+  display: grid;
+  gap: var(--space-3);
+}
+
+.m1 .time-bar__days {
+  justify-self: start;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.time-bar__hours {
+  position: relative;
+  display: flex;
+  gap: var(--space-1);
+  overflow-x: auto;
+  padding-bottom: var(--space-1);
+  scrollbar-width: thin;
+}
+
+.time-bar__hour {
+  flex: 0 0 auto;
+  min-width: 56px;
+  min-height: 44px;
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 6px;
+  padding: 6px 4px 8px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--m1-soft);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.time-bar__hour:hover {
+  background: var(--m1-sunken);
+  color: var(--m1-ink);
+}
+
+.time-bar__hour:focus-visible {
+  outline: 2px solid var(--m1-green);
+  outline-offset: 1px;
+}
+
+.time-bar__hour[aria-pressed="true"] {
+  background: var(--m1-green-soft);
+  color: var(--m1-ink);
+}
+
+.time-bar__bar {
+  position: relative;
+  width: 10px;
+  height: 40px;
+  border-radius: 6px;
+  background: var(--m1-taken);
+  overflow: hidden;
+}
+
+.time-bar__fill {
+  position: absolute;
+  inset: auto 0 0;
+  border-radius: 6px;
+  background: var(--m1-green);
+  opacity: 0.5;
+}
+
+.time-bar__hour[aria-pressed="true"] .time-bar__fill {
+  opacity: 1;
+}
+
+.time-bar__hint {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--m1-soft);
+}
+
+/* ---- held banner ---- */
+.seats-page__held {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--m1-radius);
+  background: var(--m1-green-soft);
+  color: var(--m1-green-strong);
+}
+
+/* "再约": what the suggestion did, in honey so it reads as news rather than a state. */
+.seats-page__rebook {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--m1-radius);
+  background: var(--m1-honey-soft);
+  box-shadow: inset 3px 0 0 var(--m1-honey);
+}
+
+/* ---- map card + selection panel ---- */
+.seats-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.seats-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+.seats-summary {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.seats-summary__main {
+  font-size: var(--text-base);
+}
+
+.seats-summary__main b {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--m1-green);
+  font-variant-numeric: tabular-nums;
+}
+
+.seats-summary__more {
+  font-size: var(--text-xs);
+  color: var(--m1-soft);
+}
+
+.seats-toolbar__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.seats-toolbar__zoom {
+  display: inline-flex;
+  gap: 4px;
+}
+
+/* ---- floor plan ---- */
+.seat-map {
+  margin: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.seat-map__viewport {
+  overflow: auto;
+  border-radius: 18px;
+  background: var(--m1-sunken);
+  border: 1px solid var(--m1-line);
+}
+
+.seat-map__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.seat-map__floor {
+  fill: var(--m1-sunken);
+}
+
+.seat-map__ranges circle {
+  fill: url(#m1-power-halo);
+  stroke: none;
+}
+
+.seat-map__outlet circle {
+  fill: var(--m1-honey);
+  stroke: var(--m1-surface);
+  stroke-width: 0.06;
+}
+
+.seat-map__outlet text {
+  font-size: 0.42px;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: var(--m1-surface);
+  pointer-events: none;
+}
+
+.seat-map__seat {
+  outline: none;
+}
+
+.seat-map__seat rect {
+  fill: var(--m1-surface);
+  stroke: var(--m1-line);
+  stroke-width: 0.04;
+  filter: drop-shadow(0 0.06px 0.08px oklch(30% 0.035 170 / 0.25));
+  transition: fill var(--duration-fast) var(--ease-out);
+}
+
+.seat-map__chair {
+  fill: none;
+  stroke: var(--m1-line);
+  stroke-width: 0.16;
+  stroke-linecap: round;
+}
+
+.seat-map__power-dot {
+  fill: var(--m1-honey);
+}
+
+.seat-map__seat text {
+  font-size: 0.46px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  fill: var(--m1-ink);
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+.seat-map__seat[role="button"] {
+  cursor: pointer;
+}
+
+.seat-map__seat[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.seat-map__seat[data-state="RESERVED"] rect {
+  fill: var(--m1-taken);
+  stroke: var(--m1-taken);
+  filter: none;
+}
+
+.seat-map__seat[data-state="BLOCKED"] rect {
+  fill: var(--m1-blocked);
+  stroke: var(--m1-blocked);
+  filter: none;
+}
+
+.seat-map__seat[data-state="RESERVED"] text {
+  fill: var(--m1-taken-ink);
+}
+
+.seat-map__seat[data-state="BLOCKED"] text {
+  fill: var(--m1-blocked-ink);
+}
+
+.seat-map__seat[data-state="MINE"] rect {
+  fill: var(--m1-ink);
+  stroke: var(--m1-ink);
+}
+
+.seat-map__seat[data-state="MINE"] text {
+  fill: var(--m1-surface);
+}
+
+.seat-map__seat[role="button"]:hover rect,
+.seat-map__seat[role="button"]:focus-visible rect {
+  fill: var(--m1-green-soft);
+  stroke: var(--m1-green);
+}
+
+.seat-map__seat[role="button"][data-selected="true"] rect {
+  fill: var(--m1-green);
+  stroke: var(--m1-green);
+}
+
+.seat-map__seat[data-state="MINE"][role="button"]:hover rect,
+.seat-map__seat[data-state="MINE"][role="button"]:focus-visible rect {
+  fill: var(--m1-green-strong);
+}
+
+.seat-map__seat[data-selected="true"] text {
+  fill: var(--m1-surface);
+}
+
+.seat-map__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--text-xs);
+  color: var(--m1-soft);
+}
+
+.seat-map__swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 5px;
+  vertical-align: -1px;
+  border-radius: 4px;
+  background: var(--m1-surface);
+  box-shadow: inset 0 0 0 1px var(--m1-line);
+}
+
+.seat-map__swatch[data-kind="mine"] {
+  background: var(--m1-ink);
+  box-shadow: none;
+}
+
+.seat-map__swatch[data-kind="reserved"] {
+  background: var(--m1-taken);
+  box-shadow: none;
+}
+
+.seat-map__swatch[data-kind="blocked"] {
+  background: var(--m1-blocked);
+  box-shadow: none;
+}
+
+.seat-map__swatch[data-kind="powered"],
+.seat-map__swatch[data-kind="outlet"] {
+  background: var(--m1-honey);
+  box-shadow: none;
+  border-radius: 50%;
+}
+
+/* ---- selection panel ---- */
+.selection-card,
+.seats-tip {
+  background: var(--m1-surface);
+  border-radius: var(--m1-radius-lg);
+  box-shadow: 0 22px 44px -28px oklch(30% 0.035 170 / 0.7);
+  padding: var(--space-4);
+  display: grid;
+  gap: var(--space-3);
+  position: sticky;
+  top: var(--space-4);
+}
+
+.seats-tip {
+  box-shadow: var(--m1-shadow);
+  color: var(--m1-soft);
+  font-size: var(--text-sm);
+}
+
+.seats-tip p {
+  margin: 0;
+}
+
+.selection-card__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.selection-card__seat {
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  background: var(--m1-green);
+  color: var(--m1-surface);
+  font-size: 1.5rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.selection-card[data-mine="true"] .selection-card__seat {
+  background: var(--m1-ink);
+}
+
+.selection-card__title {
+  display: grid;
+  min-width: 0;
+}
+
+.selection-card__title b {
+  font-size: var(--text-base);
+}
+
+.selection-card__title small {
+  color: var(--m1-soft);
+  font-size: var(--text-xs);
+}
+
+.selection-card__label {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--m1-soft);
+}
+
+.selection-card__note {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--m1-soft);
+}
+
+.selection-card__durations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.selection-card__durations button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--m1-line);
+  border-radius: 14px;
+  background: var(--m1-surface);
+  color: var(--m1-ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.selection-card__durations button:hover {
+  border-color: var(--m1-green);
+}
+
+.selection-card__durations button[aria-pressed="true"] {
+  border-color: var(--m1-green);
+  background: var(--m1-green-soft);
+}
+
+.selection-card__durations button:focus-visible {
+  outline: 2px solid var(--m1-green);
+  outline-offset: 2px;
+}
+
+.m1 .selection-card .ant-btn-lg {
+  height: 46px;
+  border-radius: var(--m1-radius);
+  font-weight: 700;
+}
+
+/* ---- list view ---- */
+.seat-list {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.seat-list__title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.seat-list__title small {
+  margin-left: 4px;
+  color: var(--m1-soft);
+  font-weight: 400;
+}
+
+.seat-list__items {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.seat-list__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--m1-radius-sm);
+  background: var(--m1-sunken);
+}
+
+.seat-list__item[data-selected="true"] {
+  background: var(--m1-green-soft);
+}
+
+.seat-list__item[data-state="RESERVED"],
+.seat-list__item[data-state="BLOCKED"] {
+  color: var(--m1-taken-ink);
+}
+
+.seat-list__code {
+  min-width: 2.2em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.seat-list__meta {
+  font-size: var(--text-xs);
+  color: var(--m1-soft);
+}
+
+/* ---- room list ---- */
+.m1 .room-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: var(--space-4);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.m1 .room-card {
+  display: grid;
+  gap: var(--space-2);
+  height: 100%;
+  padding: var(--space-4) var(--space-4) var(--space-4);
+  background: var(--m1-surface);
+  border: 0;
+  border-radius: var(--m1-radius-lg);
+  box-shadow: var(--m1-shadow);
+  color: var(--m1-ink);
+  text-decoration: none;
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.m1 .room-card:hover,
+.m1 .room-card:focus-visible {
+  transform: translateY(-2px);
+  box-shadow:
+    0 1px 1px oklch(30% 0.035 170 / 0.05),
+    0 20px 40px -26px oklch(30% 0.035 170 / 0.7);
+  outline: none;
+}
+
+.m1 .room-card:focus-visible {
+  outline: 3px solid var(--m1-green-strong);
+  outline-offset: 3px;
+  box-shadow: var(--m1-shadow);
+}
+
+.room-card__top {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--m1-soft);
+}
+
+.m1 .room-card__dept {
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: var(--m1-taken);
+  color: var(--m1-ink);
+  white-space: nowrap;
+}
+
+.m1 .room-card__dept[data-scope="department"] {
+  background: var(--m1-honey-soft);
+  color: oklch(45% 0.1 65);
+}
+
+.m1 .room-card__name {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.m1 .room-card__meta {
+  font-size: var(--text-sm);
+  color: var(--m1-soft);
+}
+
+.room-card__free {
+  display: grid;
+  gap: 6px;
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--m1-soft);
+}
+
+.room-card__free b {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--m1-green);
+  font-variant-numeric: tabular-nums;
+}
+
+.room-card__free[data-empty="true"] b {
+  color: var(--m1-taken-ink);
+}
+
+.room-card__meter {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--m1-taken);
+  overflow: hidden;
+}
+
+.room-card__meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--m1-green);
+}
+
+/* ---- my reservations ---- */
+.reservations__title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.reservations__title small {
+  margin-left: 6px;
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--m1-soft);
+}
+
+.reservation-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: var(--space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.reservation-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+  background: var(--m1-surface);
+  border-radius: var(--m1-radius-lg);
+  box-shadow: var(--m1-shadow);
+}
+
+.reservation-card__seat {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  background: var(--m1-green);
+  color: var(--m1-surface);
+  font-size: 1.35rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.reservation-card__body {
+  display: grid;
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+
+.reservation-card__body strong {
+  font-size: var(--text-base);
+}
+
+.reservation-card__body small {
+  color: var(--m1-soft);
+}
+
+.reservations-history summary {
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.m1 a.reservations-history__rebook {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border-radius: 999px;
+  background: var(--m1-green-soft);
+  color: var(--m1-green-strong);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.m1 a.reservations-history__rebook:hover {
+  background: var(--m1-green-strong);
+  color: var(--m1-surface);
+}
+
+/* ---- room list: building filter ---- */
+.rooms-buildings {
+  /* A long list of buildings scrolls sideways on phones instead of widening the page. */
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.m1-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.m1 .state {
+  background: var(--m1-surface);
+  border: 0;
+  border-radius: var(--m1-radius-lg);
+  box-shadow: var(--m1-shadow);
+  color: var(--m1-soft);
+}
+
+/* ---- phones ---- */
+@media (max-width: 768px) {
+  .seats-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .seats-tip {
+    display: none;
+  }
+
+  /* The panel docks to the bottom like a sheet; the plan above stays scrollable. */
+  .selection-card {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 20;
+    top: auto;
+    border-radius: var(--m1-radius-lg) var(--m1-radius-lg) 0 0;
+    padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+    max-height: 70vh;
+    overflow: auto;
+  }
+
+  .seats-layout[data-selected="true"] {
+    padding-bottom: calc(var(--m1-sheet-height, 280px) + var(--space-4));
+  }
+
+  .m1 .time-bar,
+  .m1-card {
+    border-radius: var(--m1-radius);
+    padding: var(--space-3);
+  }
+
+  .reservation-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m1 .time-bar__hour,
+  .m1 .room-card,
+  .m1 .seat-map__seat rect,
+  .m1 .seats-layout .seat-map,
+  .m1 .seats-layout .seat-list,
+  .m1-screen__countdown-fill {
+    transition: none;
+  }
+}
+
+/* Stale plan or list while a new start loads (RoomSeatsPage keeps the previous data). */
+.seats-layout[data-loading="true"] .seat-map,
+.seats-layout[data-loading="true"] .seat-list {
+  opacity: 0.55;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+/* The two button rows are fieldsets for their accessible group name; drop the browser frame. */
+.time-bar__hours,
+.selection-card__durations {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+/* ---- check-in in "我的预约" (REQ-M1-05) ---- */
+.reservation-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.reservation-card__check-in {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  padding-top: var(--space-2);
+  border-top: 1px dashed var(--m1-line);
+}
+
+.reservation-card__check-in .ant-input {
+  width: 12em;
+  font-size: 1.1rem;
+  letter-spacing: 0.2em;
+  font-variant-numeric: tabular-nums;
+}
+
+.reservation-card__error {
+  flex-basis: 100%;
+}
+
+/* ---- check-in page reached from the QR code ---- */
+.check-in-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+  max-width: 560px;
+}
+
+.check-in-card__body {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.check-in-card__field {
+  display: grid;
+  gap: 4px;
+  font-size: var(--text-xs);
+  color: var(--m1-soft);
+}
+
+.check-in-card__field .ant-input {
+  font-size: 1.4rem;
+  letter-spacing: 0.25em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- classroom screen (no shell, full viewport) ---- */
+.m1-screen {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: clamp(24px, 4vw, 64px);
+  background: oklch(96.6% 0.012 165);
+  grid-template-rows: auto 1fr auto;
+  gap: clamp(16px, 3vw, 40px);
+}
+
+.m1-screen--message {
+  grid-template-rows: 1fr;
+  place-items: center;
+  font-size: 1.5rem;
+  color: var(--m1-soft);
+  text-align: center;
+}
+
+.m1-screen__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: var(--space-4);
+}
+
+.m1-screen__eyebrow {
+  margin: 0;
+  font-size: clamp(1rem, 1.4vw, 1.4rem);
+  color: var(--m1-soft);
+}
+
+.m1-screen__title {
+  margin: 0;
+  font-size: clamp(2rem, 4vw, 3.6rem);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.m1-screen__clock {
+  margin: 0;
+  font-size: clamp(2rem, 4vw, 3.6rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--m1-green-strong);
+}
+
+.m1-screen__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: clamp(16px, 3vw, 40px);
+  align-items: stretch;
+}
+
+.m1-screen__code-card,
+.m1-screen__qr {
+  margin: 0;
+  background: var(--m1-surface);
+  border-radius: 32px;
+  box-shadow: var(--m1-shadow);
+  padding: clamp(20px, 3vw, 48px);
+}
+
+.m1-screen__code-card {
+  display: grid;
+  align-content: center;
+  gap: clamp(12px, 2vw, 24px);
+}
+
+.m1-screen__label {
+  margin: 0;
+  font-size: clamp(1rem, 1.6vw, 1.6rem);
+  color: var(--m1-soft);
+}
+
+.m1-screen__code {
+  margin: 0;
+  font-size: clamp(3.5rem, 8.5vw, 10rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--m1-ink);
+  white-space: nowrap;
+}
+
+.m1-screen__countdown {
+  height: 12px;
+  border-radius: 999px;
+  background: var(--m1-taken);
+  overflow: hidden;
+}
+
+.m1-screen__countdown-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--m1-green);
+  transition: width 1s linear;
+}
+
+.m1-screen__hint {
+  margin: 0;
+  font-size: clamp(1rem, 1.4vw, 1.4rem);
+  color: var(--m1-soft);
+}
+
+.m1-screen__qr {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-3);
+  font-size: clamp(1rem, 1.4vw, 1.4rem);
+  color: var(--m1-soft);
+}
+
+.m1-screen__qr img {
+  width: min(100%, 320px);
+  height: auto;
+}
+
+.m1-screen__foot {
+  font-size: clamp(1rem, 1.5vw, 1.5rem);
+  color: var(--m1-soft);
+}
+
+.m1-screen__free {
+  font-size: 1.4em;
+  color: var(--m1-green);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 768px) {
+  .m1-screen__body,
+  .check-in-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- violation record in "我的预约" (REQ-M1-06) ---- */
+.reservations-violations {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--m1-radius-sm);
+  background: var(--m1-green-soft);
+  color: var(--m1-green-strong);
+  font-size: var(--text-sm);
+}
+
+.reservations-violations span {
+  color: var(--m1-soft);
+  font-size: var(--text-xs);
+}
+
+.reservations-violations:not([data-count="0"]) {
+  background: var(--m1-blocked);
+  color: var(--m1-blocked-ink);
+}
+
+/* ---- states: an error looks like an error and offers a retry (REQ-M1-13) ---- */
+.m1 .state[data-kind="error"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  background: var(--m1-blocked);
+  color: var(--m1-blocked-ink);
+}
+
+/* ---- the room list at an hour a room is closed ---- */
+.m1 .room-card[data-closed="true"] {
+  opacity: 0.6;
+}
+
+.room-card__free[data-closed="true"] {
+  color: var(--m1-soft);
+}
+
+.m1 a.room-card {
+  text-decoration: none;
+}
+
+/* With two actions (check in and cancel) the buttons take their own row, so the time is not
+   squeezed into a narrow column. */
+.reservation-card:has(.reservation-card__actions > :nth-child(2)) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.reservation-card:has(.reservation-card__actions > :nth-child(2)) .reservation-card__actions {
+  grid-column: 1 / -1;
+}

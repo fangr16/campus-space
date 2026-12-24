@@ -1,4 +1,5 @@
-import { Segmented, Select } from "antd";
+import { Segmented } from "antd";
+import { useLayoutEffect, useRef } from "react";
 import {
   dayOptions,
   minutesToClock,
@@ -7,7 +8,9 @@ import {
 } from "./reservation.model";
 import {
   ANY_HOURS,
+  busiestStart,
   clampToRoom,
+  crowdedHour,
   describeDay,
   type OpeningHours,
   type TimeWindow,
@@ -20,19 +23,49 @@ interface TimeBarProps {
   now: Date;
   /** The room whose opening hours bound the options; omitted on the room list. */
   room?: OpeningHours;
+  /** Free seats per start (minutes since local midnight); draws a bar under each hour. */
+  freeByStart?: ReadonlyMap<number, number>;
+  seatCount?: number;
+  /** The free-seat counts could not be loaded; booking still works without them. */
+  occupancyFailed?: boolean;
 }
 
 /**
- * Time-first entry point (REQ-M1-11): day chips and a start time. Only legal values are
- * offered and every change is clamped to what the room can give. The duration is chosen
- * per seat in the selection card, because it depends on how long that seat stays free.
+ * Time-first entry point (REQ-M1-11) in design B (REQ-M1-13): day chips, then one button per
+ * legal start. On a room page each start carries a bar of how many seats are free then, so a
+ * student can avoid the busy hours. The duration is chosen per seat in the selection card.
  */
-export function TimeBar({ window, onChange, settings, now, room }: TimeBarProps) {
+export function TimeBar({
+  window,
+  onChange,
+  settings,
+  now,
+  room,
+  freeByStart,
+  seatCount,
+  occupancyFailed = false,
+}: TimeBarProps) {
   const hours = room ?? ANY_HOURS;
-  const days = dayOptions(now, settings.timezone);
+  const days = dayOptions(now, settings.timezone, settings.bookAheadDays);
   const starts = startOptions(window.day, hours, settings, now);
   const change = (patch: Partial<TimeWindow>) =>
     onChange(clampToRoom({ ...window, ...patch }, hours, settings, now));
+  const candidate = freeByStart
+    ? busiestStart(new Map([...freeByStart].filter(([start]) => starts.includes(start))))
+    : null;
+  // "only 39 of 40 left" after the student's own booking would just mislead.
+  const busiest = crowdedHour(candidate, seatCount);
+
+  // Centre the chosen start inside the strip (phones, long days). Only the strip scrolls,
+  // never the page; it runs again whenever the chosen day or start changes.
+  const strip = useRef<HTMLFieldSetElement>(null);
+  const chosen = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const box = strip.current;
+    const button = chosen.current;
+    if (!box || !button) return;
+    box.scrollLeft = button.offsetLeft - (box.clientWidth - button.offsetWidth) / 2;
+  }, [window.day, window.start]);
 
   return (
     <fieldset className="time-bar" aria-label="预约时段">
@@ -46,18 +79,47 @@ export function TimeBar({ window, onChange, settings, now, room }: TimeBarProps)
         }))}
         aria-label="日期"
       />
-      <div className="time-bar__field">
-        <span aria-hidden="true">从</span>
-        <Select<number>
-          value={starts.includes(window.start) ? window.start : undefined}
-          onChange={(start) => change({ start })}
-          options={starts.map((m) => ({ value: m, label: minutesToClock(m) }))}
-          placeholder={starts.length === 0 ? "今天已无可约时段" : "选择"}
-          aria-label="开始时间"
-          popupMatchSelectWidth={false}
-        />
-        <span aria-hidden="true">开始</span>
-      </div>
+      {starts.length === 0 ? (
+        <p className="time-bar__hint">这一天已经没有可约的时段了，换一天看看。</p>
+      ) : (
+        <fieldset ref={strip} className="time-bar__hours" aria-label="开始时间">
+          {starts.map((start) => {
+            const free = freeByStart?.get(start);
+            const share = free !== undefined && seatCount ? free / seatCount : undefined;
+            const selected = start === window.start;
+            return (
+              <button
+                key={start}
+                ref={selected ? chosen : undefined}
+                type="button"
+                className="time-bar__hour"
+                aria-pressed={selected}
+                aria-label={`${minutesToClock(start)} 开始${free === undefined ? "" : `，空 ${free} 座`}`}
+                onClick={() => change({ start })}
+              >
+                {share === undefined ? null : (
+                  <span className="time-bar__bar" aria-hidden="true">
+                    <span
+                      className="time-bar__fill"
+                      style={{ height: `${Math.round(share * 100)}%` }}
+                    />
+                  </span>
+                )}
+                <span className="time-bar__clock">{minutesToClock(start)}</span>
+              </button>
+            );
+          })}
+        </fieldset>
+      )}
+      {occupancyFailed ? (
+        <p className="time-bar__hint">每个钟点的空座数暂时显示不出来，不影响预约。</p>
+      ) : null}
+      {busiest ? (
+        <p className="time-bar__hint">
+          柱子越高，那个钟点空座越多。{minutesToClock(busiest.start)} 最挤，只剩 {busiest.free}{" "}
+          个空座。
+        </p>
+      ) : null}
     </fieldset>
   );
 }

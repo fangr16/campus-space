@@ -4,7 +4,6 @@ import {
   describeAvailability,
   describeOutlet,
   describeSeat,
-  gridLines,
   groupSeatsByState,
   isSelectable,
   MAP_PADDING,
@@ -34,14 +33,6 @@ describe("roomViewBox", () => {
     expect(roomViewBox({ width: 18, height: 12 })).toBe(
       `${-MAP_PADDING} ${-MAP_PADDING} ${18 + 2 * MAP_PADDING} ${12 + 2 * MAP_PADDING}`,
     );
-  });
-});
-
-describe("gridLines", () => {
-  it("returns one line per unit including both edges", () => {
-    const lines = gridLines({ width: 3, height: 2 });
-    expect(lines.vertical).toEqual([0, 1, 2, 3]);
-    expect(lines.horizontal).toEqual([0, 1, 2]);
   });
 });
 
@@ -84,7 +75,7 @@ describe("availability", () => {
     ).toBe("维修中，至 12:00");
     expect(
       describeAvailability(seat("01", { state: "BLOCKED", source: "M2_ROOM_BOOKING" }), tz),
-    ).toBe("整教室预约占用");
+    ).toBe("被整间借用");
   });
 
   it("names the button by what clicking it does", () => {

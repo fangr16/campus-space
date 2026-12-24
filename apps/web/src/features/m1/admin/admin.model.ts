@@ -1,0 +1,177 @@
+import {
+  type AdminRoom,
+  type AdminRoomChange,
+  AdminRule,
+  type LayoutProblem,
+  Role,
+  type RoomInput,
+} from "@campus/contracts";
+import { ApiClientError } from "../../../lib/api-client";
+import { describeError } from "../reservation.model";
+
+/* Pure helpers of the management pages (TASK-014). */
+
+const MANAGERS: ReadonlySet<string> = new Set([Role.ROOM_MANAGER, Role.ADMIN]);
+
+/** Room managers and administrators manage every room (组长 2026-12-24). */
+export function canManageRooms(roles: readonly string[]): boolean {
+  return roles.some((role) => MANAGERS.has(role));
+}
+
+/** Only system administrators change the booking rules (组长 2026-12-23). */
+export function canEditRules(roles: readonly string[]): boolean {
+  return roles.includes(Role.ADMIN);
+}
+
+/** "01、02、W1", or the first five and how many more. */
+export function listCodes(codes: readonly string[]): string {
+  if (codes.length <= 5) return codes.join("、");
+  return `${codes.slice(0, 5).join("、")} 等 ${codes.length} 个`;
+}
+
+const RULE_TEXT: Record<AdminRule, (codes: string) => string> = {
+  [AdminRule.STALE]: () => "别人刚改过这间自习室，请重新加载后再改",
+  [AdminRule.ROOM_CODE_TAKEN]: () => "已经有自习室用了这个编号，换一个吧",
+  [AdminRule.OUT_OF_BOUNDS]: (codes) => `${codes} 在平面图外面，挪进来或把平面图放大`,
+  [AdminRule.DUPLICATE_CODE]: (codes) => `编号 ${codes} 重复了，每个座位、每个插座的编号都要不同`,
+  [AdminRule.SEATS_TOO_CLOSE]: (codes) => `座位 ${codes} 挨得太近，两个座位至少隔 2 格`,
+  [AdminRule.UNKNOWN_ITEM]: (codes) => `${codes} 已经不在这间自习室了，请重新加载`,
+  [AdminRule.SEAT_HAS_HISTORY]: (codes) => `座位 ${codes} 被约过，不能删除，只能停用`,
+};
+
+export function describeProblem(problem: LayoutProblem): string {
+  return RULE_TEXT[problem.rule](listCodes(problem.codes));
+}
+
+/** The refused rule and the items at fault, when a management call names them. */
+export function refusedProblem(error: unknown): LayoutProblem | null {
+  if (!(error instanceof ApiClientError)) return null;
+  const details = error.details as { rule?: unknown; codes?: unknown } | undefined;
+  if (typeof details?.rule !== "string" || !(details.rule in RULE_TEXT)) return null;
+  const codes = Array.isArray(details.codes)
+    ? details.codes.filter((c): c is string => typeof c === "string")
+    : [];
+  return { rule: details.rule as AdminRule, codes };
+}
+
+/** True when someone else changed the room first; the page then offers to reload. */
+export function isStale(error: unknown): boolean {
+  return refusedProblem(error)?.rule === AdminRule.STALE;
+}
+
+/** What to tell a manager when a call fails; never the server's English message. */
+export function describeAdminError(error: unknown, fallback = "没有保存成功，请稍后再试"): string {
+  const problem = refusedProblem(error);
+  if (problem) return describeProblem(problem);
+  if (error instanceof ApiClientError && error.status === 400) {
+    return "填写的内容不符合要求，请检查后再保存";
+  }
+  return describeError(error, fallback);
+}
+
+/** What a saved change did to bookings, or null when it touched none. */
+export function describeChange(change: Pick<AdminRoomChange, "cancelled">): string | null {
+  return change.cancelled > 0
+    ? `已保存，取消了 ${change.cancelled} 条预约，学生会收到站内消息，不记违约。`
+    : null;
+}
+
+/** True when saving `values` would move the room's opening hours. */
+export function hoursChanged(
+  room: Pick<AdminRoom, "openFrom" | "openTo">,
+  values: Pick<RoomFormValues, "openFrom" | "openTo">,
+): boolean {
+  return room.openFrom !== values.openFrom || room.openTo !== values.openTo;
+}
+
+/** The room form's fields; `scope` picks between campus-wide and one department. */
+export interface RoomFormValues {
+  code: string;
+  name: string;
+  building: string;
+  floor: number;
+  openFrom: string;
+  openTo: string;
+  scope: "campus" | "department";
+  departmentId: string;
+  width: number;
+  height: number;
+}
+
+export const NEW_ROOM: RoomFormValues = {
+  code: "",
+  name: "",
+  building: "",
+  floor: 1,
+  openFrom: "08:00",
+  openTo: "22:00",
+  scope: "campus",
+  departmentId: "",
+  width: 18,
+  height: 12,
+};
+
+export function toFormValues(room: AdminRoom): RoomFormValues {
+  return {
+    code: room.code,
+    name: room.name,
+    building: room.building,
+    floor: room.floor,
+    openFrom: room.openFrom,
+    openTo: room.openTo,
+    scope: room.departmentId ? "department" : "campus",
+    departmentId: room.departmentId ?? "",
+    width: room.width,
+    height: room.height,
+  };
+}
+
+export function toRoomInput(values: RoomFormValues): RoomInput {
+  return {
+    code: values.code.trim(),
+    name: values.name.trim(),
+    building: values.building.trim(),
+    floor: values.floor,
+    openFrom: values.openFrom,
+    openTo: values.openTo,
+    departmentId: values.scope === "department" ? values.departmentId.trim() : null,
+    width: values.width,
+    height: values.height,
+  };
+}
+
+/** Half-hour clock times for the opening-hours pickers, plus `current` if it is off the grid. */
+export function clockOptions(current?: string): string[] {
+  const times = Array.from({ length: 48 }, (_, i) => {
+    const hours = String(Math.floor(i / 2)).padStart(2, "0");
+    return `${hours}:${i % 2 === 0 ? "00" : "30"}`;
+  });
+  return current && !times.includes(current) ? [...times, current].sort() : times;
+}
+
+/** Distinct non-empty values, sorted the way Chinese readers expect, for autocomplete. */
+export function suggestions(values: ReadonlyArray<string | null>): string[] {
+  const unique = [...new Set(values.filter((v): v is string => Boolean(v)))];
+  return unique.sort((a, b) => a.localeCompare(b, "zh-CN"));
+}
+
+/** Filters the managers' room list by code, name or building. */
+export function matchRoom(room: AdminRoom, keyword: string): boolean {
+  const needle = keyword.trim().toLowerCase();
+  if (!needle) return true;
+  return [room.code, room.name, room.building].some((text) => text.toLowerCase().includes(needle));
+}
+
+/** "12月24日 09:30" in the room zone, for when a link was issued or a violation voided. */
+export function formatMoment(iso: string, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat("zh-CN", {
+    timeZone,
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(iso));
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${get("month")}月${get("day")}日 ${get("hour")}:${get("minute")}`;
+}

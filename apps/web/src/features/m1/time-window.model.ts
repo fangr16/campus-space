@@ -56,7 +56,7 @@ export function readWindow(
   now: Date,
 ): TimeWindow {
   const fallback = defaultWindow(now, settings);
-  const days = dayOptions(now, settings.timezone);
+  const days = dayOptions(now, settings.timezone, settings.bookAheadDays);
   const day = params.get(PARAM_DAY) ?? "";
   const startText = params.get(PARAM_START) ?? "";
   const start = /^\d{2}:\d{2}$/.test(startText) ? clockToMinutes(startText) : Number.NaN;
@@ -90,7 +90,7 @@ export function clampToRoom(
   settings: ReservationFormSettings,
   now: Date,
 ): TimeWindow {
-  const days = dayOptions(now, settings.timezone);
+  const days = dayOptions(now, settings.timezone, settings.bookAheadDays);
   const from = Math.max(0, days.indexOf(window.day));
   for (const day of days.slice(from)) {
     const starts = startOptions(day, room, settings, now);
@@ -157,7 +157,8 @@ const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "�
 
 /** "今天 11/05 周四" style label for a day chip. */
 export function describeDay(day: string, now: Date, timeZone: string): string {
-  const days = dayOptions(now, timeZone);
+  // Only the first three days have relative names.
+  const days = dayOptions(now, timeZone, 3);
   const relative = ["今天", "明天", "后天"][days.indexOf(day)] ?? "";
   const [y, m, d] = day.split("-").map(Number);
   const weekday = WEEKDAYS[new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1)).getUTCDay()] ?? "";
@@ -187,4 +188,58 @@ export function findOverlapping<T extends { status: string; from: string; to: st
     (r) =>
       r.status === "BOOKED" && new Date(r.from).getTime() < to && new Date(r.to).getTime() > from,
   );
+}
+
+/** UTC instants of the room's opening and closing on `day`: the stretch the time bar charts. */
+export function openingRange(
+  day: string,
+  room: OpeningHours,
+  settings: ReservationFormSettings,
+): { from: string; to: string } {
+  return {
+    from: zonedToUtc(day, clockToMinutes(room.openFrom), settings.timezone).toISOString(),
+    to: zonedToUtc(day, clockToMinutes(room.openTo), settings.timezone).toISOString(),
+  };
+}
+
+/** Free seats per slot, keyed by the slot's start in minutes since local midnight. */
+export function freeByStart(
+  slots: ReadonlyArray<{ from: string; free: number }>,
+  timeZone: string,
+): Map<number, number> {
+  return new Map(slots.map((slot) => [localMinutes(new Date(slot.from), timeZone), slot.free]));
+}
+
+/** The start with the fewest free seats (earliest on a tie), for the "busiest hour" hint. */
+export function busiestStart(
+  byStart: ReadonlyMap<number, number>,
+): { start: number; free: number } | null {
+  let busiest: { start: number; free: number } | null = null;
+  for (const [start, free] of [...byStart.entries()].sort((a, b) => a[0] - b[0])) {
+    if (busiest === null || free < busiest.free) busiest = { start, free };
+  }
+  return busiest;
+}
+
+/** Whether the room is open for the whole of [from, to), read in the module's time zone. */
+export function openDuring(
+  room: OpeningHours,
+  range: { from: string; to: string },
+  timeZone: string,
+): boolean {
+  const from = new Date(range.from);
+  const to = new Date(range.to);
+  const start = localMinutes(from, timeZone);
+  // An end at local midnight counts as 24:00 of the same day.
+  const end =
+    localDay(to, timeZone) === localDay(from, timeZone) ? localMinutes(to, timeZone) : 24 * 60;
+  return start >= clockToMinutes(room.openFrom) && end <= clockToMinutes(room.openTo);
+}
+
+/** The busiest hour is worth pointing out only when half the seats or fewer are free there. */
+export function crowdedHour(
+  busiest: { start: number; free: number } | null,
+  seatCount: number | undefined,
+): { start: number; free: number } | null {
+  return busiest && seatCount !== undefined && busiest.free <= seatCount / 2 ? busiest : null;
 }

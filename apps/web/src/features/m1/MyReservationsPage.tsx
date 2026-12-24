@@ -1,31 +1,44 @@
 import type { ReservationDto } from "@campus/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App as AntApp, Button, Table, Tag } from "antd";
-import { useMemo } from "react";
+import { App as AntApp, Table, Tag } from "antd";
 import { Link } from "react-router";
-import { ApiClientError } from "../../lib/api-client";
-import { cancelReservation, fetchMyReservations, fetchSettings } from "./api";
+import { cancelReservation, fetchMyReservations, fetchMyViolations, fetchSettings } from "./api";
+import { LoadError } from "./LoadError";
+import { M1Page } from "./M1Page";
 import {
-  canCancel,
-  describeStart,
+  describeViolations,
   groupReservations,
+  type HistoryTone,
   historyStatus,
+  rebookLink,
 } from "./my-reservations.model";
-import { describeRule, formatWindow, parseFormSettings } from "./reservation.model";
+import { describeError, formatWindow, parseFormSettings } from "./reservation.model";
+import { UpcomingCard } from "./UpcomingCard";
+import { useNow } from "./useNow";
+
+const TONE_COLOR: Record<HistoryTone, string> = {
+  plain: "default",
+  offline: "orange",
+  "no-show": "red",
+};
 
 /**
- * REQ-M1-04 (cancel) and the list half of REQ-M1-07: what is coming up, as cards with one
- * action each, and a folded history. Re-booking a past seat comes with TASK-013.
+ * REQ-M1-04 (cancel), REQ-M1-05 (check in) and the list half of REQ-M1-07: what is coming up,
+ * as cards with their actions, and a folded history whose rows book the same seat again
+ * (REQ-M1-07), in design B (REQ-M1-13).
  */
 export function MyReservationsPage() {
   const { message } = AntApp.useApp();
   const queryClient = useQueryClient();
-  const now = useMemo(() => new Date(), []);
+  const now = useNow();
   const reservations = useQuery({
     queryKey: ["m1", "reservations", "me"],
     queryFn: fetchMyReservations,
+    // A page left open picks up check-ins, cancellations and no-shows when the student returns.
+    refetchOnWindowFocus: true,
   });
   const settings = useQuery({ queryKey: ["m1", "settings"], queryFn: fetchSettings });
+  const violations = useQuery({ queryKey: ["m1", "violations", "me"], queryFn: fetchMyViolations });
   const timezone = parseFormSettings(settings.data ?? []).timezone;
 
   const cancel = useMutation({
@@ -35,35 +48,46 @@ export function MyReservationsPage() {
       queryClient.invalidateQueries({ queryKey: ["m1"] });
     },
     onError: (error: unknown) => {
-      message.error(
-        error instanceof ApiClientError
-          ? describeRule((error.details as { rule?: unknown } | undefined)?.rule, error.message)
-          : "取消失败，请稍后再试",
-      );
+      message.error(describeError(error, "取消失败，请稍后再试"));
     },
   });
 
   const groups = groupReservations(reservations.data ?? [], now);
 
   return (
-    <section aria-labelledby="my-reservations-title">
-      <header className="page__head">
+    <M1Page labelledBy="my-reservations-title" className="reservations-page">
+      <header className="m1-head">
         <div>
-          <p className="page__eyebrow">
-            <Link to="/m1/rooms">自习室</Link> / 我的预约
+          <p className="m1-head__crumb">
+            <Link to="/m1/rooms">自习室</Link> › 我的预约
           </p>
-          <h1 id="my-reservations-title" className="page__title">
+          <h1 id="my-reservations-title" className="m1-head__title">
             我的预约
           </h1>
-          <p className="page__lede">开始前可以取消；开始后请按时签到，未签到会记一次违约。</p>
+          <p className="m1-head__lede">
+            开始前 15 分钟会提醒你签到；开始后 15
+            分钟还没签到，预约自动取消并记一次违约。来不了就在签到截止前取消，不记违约。
+          </p>
         </div>
+        {violations.data ? (
+          <p
+            className="reservations-violations"
+            data-testid="violations"
+            data-count={violations.data.count}
+          >
+            <strong>{describeViolations(violations.data)}</strong>
+            <span>违约只做记录，不影响继续预约</span>
+          </p>
+        ) : null}
       </header>
 
       {reservations.isPending ? <p className="state">正在加载…</p> : null}
       {reservations.isError ? (
-        <p className="state" data-kind="error" role="alert">
-          加载失败：{reservations.error.message}
-        </p>
+        <LoadError
+          what="你的预约"
+          error={reservations.error}
+          onRetry={() => reservations.refetch()}
+        />
       ) : null}
 
       {reservations.data ? (
@@ -78,28 +102,14 @@ export function MyReservationsPage() {
           ) : (
             <ul className="reservation-cards">
               {groups.upcoming.map((r) => (
-                <li key={r.id} className="reservation-card" data-testid={`upcoming-${r.seatCode}`}>
-                  <span className="reservation-card__seat">{r.seatCode}</span>
-                  <span className="reservation-card__body">
-                    <strong>{formatWindow(r.from, r.to, timezone)}</strong>
-                    <Link to={`/m1/rooms/${r.roomId}`}>
-                      {r.roomName}（{r.roomCode}）
-                    </Link>
-                    <small>{describeStart(r.from, r.to, now)}</small>
-                  </span>
-                  {canCancel(r, now) ? (
-                    <Button
-                      danger
-                      loading={cancel.isPending && cancel.variables === r.id}
-                      onClick={() => cancel.mutate(r.id)}
-                      data-testid={`cancel-${r.seatCode}`}
-                    >
-                      取消预约
-                    </Button>
-                  ) : (
-                    <Tag color="green">进行中</Tag>
-                  )}
-                </li>
+                <UpcomingCard
+                  key={r.id}
+                  reservation={r}
+                  now={now}
+                  timeZone={timezone}
+                  cancelling={cancel.isPending && cancel.variables === r.id}
+                  onCancel={() => cancel.mutate(r.id)}
+                />
               ))}
             </ul>
           )}
@@ -107,7 +117,7 @@ export function MyReservationsPage() {
       ) : null}
 
       {groups.history.length > 0 ? (
-        <details className="reservations-history">
+        <details className="reservations-history m1-card">
           <summary className="reservations__title">
             历史记录 <small>最近 {groups.history.length} 条</small>
           </summary>
@@ -129,15 +139,29 @@ export function MyReservationsPage() {
               { title: "座位", dataIndex: "seatCode" },
               {
                 title: "状态",
-                render: (_, r: ReservationDto) => {
+                render: (_, r) => {
                   const status = historyStatus(r);
-                  return <Tag color={status.offline ? "orange" : "default"}>{status.text}</Tag>;
+                  return <Tag color={TONE_COLOR[status.tone]}>{status.text}</Tag>;
                 },
+              },
+              {
+                title: <span className="m1-sr-only">操作</span>,
+                align: "right",
+                render: (_, r) => (
+                  <Link
+                    to={rebookLink(r)}
+                    className="reservations-history__rebook"
+                    data-testid={`rebook-${r.id}`}
+                    aria-label={`再约 ${r.roomName} ${r.seatCode} 号座`}
+                  >
+                    再约
+                  </Link>
+                ),
               },
             ]}
           />
         </details>
       ) : null}
-    </section>
+    </M1Page>
   );
 }

@@ -84,7 +84,9 @@ test("a repair in M3 takes every seat of the room offline in M1 until it is acce
   const during = await seatStates(api, student, roomId);
   expect(during.length).toBeGreaterThan(0);
   for (const seat of during) {
-    expect(seat).toMatchObject({ state: "BLOCKED", source: "M3_REPAIR", refId: ticketId });
+    // Students see that it is a repair, not the ticket id (the database keeps it: seat-status.int-spec.ts).
+    expect(seat).toMatchObject({ state: "BLOCKED", source: "M3_REPAIR" });
+    expect(seat.refId).toBeUndefined();
   }
 
   const completed = await api.post(`${API}/api/m3/tickets/${ticketId}/complete`, {

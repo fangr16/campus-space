@@ -31,6 +31,7 @@ M1 记录的每一条座位占用都要写明是谁造成的：M1 个人预约�
 
 - `reservations.int-spec.ts › creates a reservation and its RESERVED seat status with M1 provenance (X-3)`
 - `seat-availability.spec.ts`、`rooms.int-spec.ts › availability in a window`（返回的座位状态带来源）
+- `seat-status.int-spec.ts › takes every seat of the room offline, recording who did it (X-1, X-3)`（维修下架的每一行都写明 `M3_REPAIR` 和工单号）
 
 ## 原话
 

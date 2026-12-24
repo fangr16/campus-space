@@ -1,7 +1,8 @@
 import { Injectable } from "@nestjs/common";
 import type { Prisma } from "../../generated/prisma";
 import { PrismaService } from "../prisma/prisma.service";
-import { isExclusionViolation } from "../reservations/reservations.repository";
+import type { SeatNotice } from "../reminders/reminder-rules";
+import { isDeadlock, isExclusionViolation } from "../reservations/reservations.repository";
 import type { ActiveBlock, BlockSegment, BlockSource } from "./room-blocks";
 
 export type Tx = Prisma.TransactionClient;
@@ -57,7 +58,12 @@ export class SeatStatusRepository {
         );
       } catch (error: unknown) {
         const timeLeft = deadline - Date.now() >= MIN_ATTEMPT_MS;
-        if (attempt < MAX_ATTEMPTS && timeLeft && isExclusionViolation(error)) continue;
+        if (
+          attempt < MAX_ATTEMPTS &&
+          timeLeft &&
+          (isExclusionViolation(error) || isDeadlock(error))
+        )
+          continue;
         throw error;
       }
     }
@@ -116,6 +122,7 @@ export class SeatStatusRepository {
     window: { from: Date; to: Date },
     reason: string,
     at: Date,
+    notice: SeatNotice,
   ): Promise<void> {
     const hit = await tx.reservation.findMany({
       where: {
@@ -134,6 +141,16 @@ export class SeatStatusRepository {
       data: { status: "CANCELLED", cancelReason: reason, cancelledAt: at },
     });
     await tx.seatStatus.deleteMany({ where: { source: "M1_RESERVATION", refId: { in: ids } } });
+    // Tell the students whose reservation this call cancelled (REQ-X-06); the reminder scan
+    // delivers the notice after this transaction commits.
+    const cancelled = await tx.reservation.findMany({
+      where: { id: { in: ids }, cancelReason: reason, cancelledAt: at },
+      select: { id: true, userId: true },
+    });
+    await tx.reservationNotice.createMany({
+      data: cancelled.map((r) => ({ reservationId: r.id, userId: r.userId, kind: notice })),
+      skipDuplicates: true,
+    });
   }
 
   /**

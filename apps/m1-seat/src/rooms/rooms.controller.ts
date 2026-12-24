@@ -1,8 +1,11 @@
 import { CurrentUser, Internal } from "@campus/auth";
 import {
   type JwtPayload,
+  type OccupancyQuery,
+  OccupancyQuerySchema,
   type RoomDto,
   type RoomLookupV2,
+  type RoomOccupancy,
   type RoomQuery,
   RoomQuerySchema,
   type RoomSeatsResponse,
@@ -42,5 +45,15 @@ export class RoomsController {
     @Query(new ZodValidationPipe(SeatQuerySchema)) query: SeatQuery,
   ): Promise<RoomSeatsResponse> {
     return this.rooms.listSeats(user, id, query);
+  }
+
+  /** GET /api/m1/rooms/:id/occupancy?from=&to= free seats per slot, for the time bar. */
+  @Get(":id/occupancy")
+  occupancy(
+    @CurrentUser() user: JwtPayload,
+    @Param("id") id: string,
+    @Query(new ZodValidationPipe(OccupancyQuerySchema)) query: OccupancyQuery,
+  ): Promise<RoomOccupancy> {
+    return this.rooms.occupancy(user, id, query);
   }
 }

@@ -1,6 +1,7 @@
 import { type JwtPayload, type PowerOutletDto, Role, type RoomDto } from "@campus/contracts";
 import { NotFoundException } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
+import type { SettingsService } from "../settings/settings.service";
 import type { RoomsRepository } from "./rooms.repository";
 import { RoomsService } from "./rooms.service";
 
@@ -68,7 +69,20 @@ function serviceWith(rooms: RoomDto[]) {
     findUserReservationIds: vi.fn(async () => new Set(["r-mine"])),
     countOccupiedSeats: vi.fn(async () => new Map([["r-cs", 1]])),
   };
-  return { service: new RoomsService(repo as unknown as RoomsRepository), repo };
+  const settings = {
+    getReservationSettings: vi.fn(async () => ({
+      maxHours: 4,
+      slotMinutes: 60,
+      timezone: "Asia/Shanghai",
+    })),
+  };
+  return {
+    service: new RoomsService(
+      repo as unknown as RoomsRepository,
+      settings as unknown as SettingsService,
+    ),
+    repo,
+  };
 }
 
 describe("RoomsService.listRooms", () => {
@@ -176,5 +190,51 @@ describe("RoomsService.lookup", () => {
   it("reports an unknown room as not found", async () => {
     const { service } = serviceWith([csRoom]);
     await expect(service.lookup("nope")).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe("RoomsService.occupancy", () => {
+  it("counts free seats per slot of the configured length over the asked-for stretch", async () => {
+    const { service, repo } = serviceWith([csRoom]);
+
+    const result = await service.occupancy(student, "r-cs", window);
+
+    // Seat b is reserved 02:00–04:00, seat a is free throughout.
+    expect(result).toEqual({
+      roomId: "r-cs",
+      seatCount: 2,
+      slots: [
+        { from: "2026-11-10T02:00:00.000Z", to: "2026-11-10T03:00:00.000Z", free: 1 },
+        { from: "2026-11-10T03:00:00.000Z", to: "2026-11-10T04:00:00.000Z", free: 1 },
+      ],
+    });
+    expect(repo.findOverlappingStatuses).toHaveBeenCalledWith("r-cs", {
+      from: new Date(window.from),
+      to: new Date(window.to),
+    });
+  });
+
+  it("starts the slots on the grid reservations use when the room opens between slots", async () => {
+    const { service } = serviceWith([csRoom]);
+
+    // 09:30–12:00 Shanghai: the first bookable hour is 10:00, so the 09:30 half hour is skipped.
+    const result = await service.occupancy(student, "r-cs", {
+      from: "2026-11-10T01:30:00.000Z",
+      to: "2026-11-10T04:00:00.000Z",
+    });
+
+    expect(result.slots.map((slot) => slot.from)).toEqual([
+      "2026-11-10T02:00:00.000Z",
+      "2026-11-10T03:00:00.000Z",
+    ]);
+  });
+
+  it("hides another department's room without reading its statuses", async () => {
+    const { service, repo } = serviceWith([csRoom]);
+
+    await expect(
+      service.occupancy({ ...student, departmentId: "EE" }, "r-cs", window),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(repo.findOverlappingStatuses).not.toHaveBeenCalled();
   });
 });

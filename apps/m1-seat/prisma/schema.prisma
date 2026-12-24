@@ -26,11 +26,15 @@ model Room {
   isActive     Boolean       @default(true)
   width        Int           @default(12)
   height       Int           @default(8)
+  /// Optimistic lock for management (TASK-014): every admin change must name the version it
+  /// read and bumps it, so two managers never overwrite each other's edits unseen.
+  version      Int           @default(1)
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   seats        Seat[]
   outlets      PowerOutlet[]
   blocks       RoomBlock[]
+  screen       RoomScreen?
 
   @@index([building])
   @@map("rooms")
@@ -119,21 +123,34 @@ enum ReservationStatus {
 /// double booking impossible, not application code. Check-in and no-show states arrive with
 /// REQ-M1-05/06.
 model Reservation {
-  id           String            @id @default(cuid())
-  seatId       String
-  roomId       String
-  userId       String
-  from         DateTime
-  to           DateTime
-  status       ReservationStatus @default(BOOKED)
-  cancelReason String?
-  cancelledAt  DateTime?
-  createdAt    DateTime          @default(now())
-  updatedAt    DateTime          @updatedAt
-  seat         Seat              @relation(fields: [seatId], references: [id], onDelete: Cascade)
+  id                 String              @id @default(cuid())
+  seatId             String
+  roomId             String
+  userId             String
+  /// Who booked, as their token named them at booking time, so managers can recognise the
+  /// student (TASK-014) without asking platform. Null for bookings made before this column.
+  username           String?
+  userDisplayName    String?
+  from               DateTime
+  to                 DateTime
+  status             ReservationStatus   @default(BOOKED)
+  cancelReason       String?
+  cancelledAt        DateTime?
+  /// Set when the student enters the classroom code (REQ-M1-05).
+  checkedInAt        DateTime?
+  /// Wrong codes in a row; five lock check-in until `checkInLockedUntil`.
+  checkInFailures    Int                 @default(0)
+  checkInLockedUntil DateTime?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  seat               Seat                @relation(fields: [seatId], references: [id], onDelete: Cascade)
+  notices            ReservationNotice[]
+  violation          Violation?
 
   @@index([userId, from])
   @@index([seatId, from, to])
+  /// The reminder scan looks up booked reservations by start time every minute (REQ-M1-06).
+  @@index([status, from])
   @@index([roomId, from])
   @@map("reservations")
 }
@@ -169,4 +186,71 @@ model RoomBlock {
   @@unique([source, refId])
   @@index([roomId, releasedAt])
   @@map("room_blocks")
+}
+
+/// The classroom screen of a room (REQ-M1-05, ADR-0021). The screen page is opened with a key
+/// that is stored only as a hash; `secret` derives the rotating check-in codes. Rooms without a
+/// screen cannot be checked into.
+model RoomScreen {
+  roomId    String   @id
+  keyHash   String
+  secret    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@map("room_screens")
+}
+
+/// A message M1 owes the student about one reservation (REQ-M1-06, REQ-X-06). It is queued in the
+/// same transaction as its cause and handed to the D-3 message center by the reminder scan, so a
+/// message center outage only delays it. One per (reservation, kind); `kind` is the template key.
+model ReservationNotice {
+  id            String      @id @default(cuid())
+  reservationId String
+  userId        String
+  kind          String
+  /// Failed deliveries so far; the scan retries until D-3 accepts or refuses the notice.
+  attempts      Int         @default(0)
+  sentAt        DateTime?
+  /// Set instead of `sentAt` when the notice no longer makes sense or D-3 refused it.
+  droppedAt     DateTime?
+  createdAt     DateTime    @default(now())
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+
+  @@unique([reservationId, kind])
+  @@index([sentAt, droppedAt])
+  @@map("reservation_notices")
+}
+
+/// One no-show (REQ-M1-06): a reservation cancelled 15 minutes after its start without check-in.
+/// Recorded and shown to the student only; it does not limit booking (decided 2026-12-22).
+/// A manager may void it with a reason (组长 2026-12-24); a voided one no longer counts but stays
+/// on record with who voided it and when.
+model Violation {
+  id            String      @id @default(cuid())
+  userId        String
+  reservationId String      @unique
+  occurredAt    DateTime
+  voidedAt      DateTime?
+  voidedById    String?
+  voidedByName  String?
+  voidReason    String?
+  createdAt     DateTime    @default(now())
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+
+  @@index([userId, occurredAt])
+  @@index([occurredAt])
+  @@map("violations")
+}
+
+/// When each M1 background scan last ran and since when it has run without a gap (ADR-0022).
+/// The reminder scan uses it to tell whether students could check in: a violation is recorded
+/// only for reservations whose whole check-in window M1 was running for.
+model ScanHeartbeat {
+  name           String   @id
+  availableSince DateTime
+  lastScanAt     DateTime
+
+  @@map("scan_heartbeats")
 }

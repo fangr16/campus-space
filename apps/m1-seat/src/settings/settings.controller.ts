@@ -9,7 +9,10 @@ import { ZodValidationPipe } from "@campus/nest-common";
 import { BadRequestException, Body, Controller, Get, Param, Put } from "@nestjs/common";
 import { InvalidSettingError, SettingsService } from "./settings.service";
 
-/** Module parameters. Reading is open to every signed-in user; writing needs a manager role. */
+/**
+ * Module parameters. Reading is open to every signed-in user; writing is for system administrators
+ * only, since the values apply to every room (REQ-M1-01, 组长 2026-12-23).
+ */
 @Controller("settings")
 export class SettingsController {
   constructor(private readonly settings: SettingsService) {}
@@ -22,7 +25,7 @@ export class SettingsController {
 
   /** PUT /api/m1/settings/:key  { value } */
   @Put(":key")
-  @Roles(Role.ROOM_MANAGER, Role.ADMIN)
+  @Roles(Role.ADMIN)
   async update(
     @Param("key") key: string,
     @Body(new ZodValidationPipe(UpdateSettingRequestSchema)) body: UpdateSettingRequest,

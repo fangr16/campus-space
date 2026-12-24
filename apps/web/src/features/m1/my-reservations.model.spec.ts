@@ -1,11 +1,19 @@
 import type { ReservationDto } from "@campus/contracts";
 import { describe, expect, it } from "vitest";
 import {
+  CANCEL_WARNING,
   canCancel,
+  cancelPrompt,
+  checkInState,
+  checkInTarget,
   describeStart,
+  describeViolations,
+  formatClock,
   groupReservations,
   HISTORY_LIMIT,
   historyStatus,
+  rebookLink,
+  whyNotCancel,
 } from "./my-reservations.model";
 
 const now = new Date("2026-11-10T02:00:00.000Z");
@@ -37,6 +45,7 @@ const reservationWithId = (
   to: at(to),
   status,
   cancelReason: null,
+  checkedInAt: null,
   createdAt: at(-48),
 });
 
@@ -68,11 +77,53 @@ describe("describeStart", () => {
   });
 });
 
-describe("canCancel", () => {
-  it("allows only booked reservations that have not started", () => {
+describe("canCancel and whyNotCancel (REQ-M1-04)", () => {
+  const minutes = (n: number) => n / 60;
+
+  it("allows a booked reservation until check-in closes, like the server", () => {
     expect(canCancel(reservation(1, 3), now)).toBe(true);
-    expect(canCancel(reservation(-1, 1), now)).toBe(false);
-    expect(canCancel(reservation(1, 3, "CANCELLED"), now)).toBe(false);
+    // Started 10 minutes ago, not checked in: still cancellable, without a violation.
+    expect(canCancel(reservation(minutes(-10), 2), now)).toBe(true);
+    expect(canCancel(reservation(minutes(-15), 2), now)).toBe(true);
+    expect(whyNotCancel(reservation(minutes(-16), 2), now)).toBe("签到已截止，不能再取消");
+  });
+
+  it("follows a late booking's deadline, 15 minutes from the booking", () => {
+    const late = { ...reservation(minutes(-20), 2), createdAt: at(minutes(-10)) };
+    expect(canCancel(late, now)).toBe(true);
+    expect(canCancel(late, new Date(now.getTime() + 5 * 60_000 + 1))).toBe(false);
+  });
+
+  it("lets an early check-in be cancelled until the start, and says why after it", () => {
+    const early = { ...reservation(minutes(10), 2), checkedInAt: at(minutes(-2)) };
+    expect(whyNotCancel(early, now)).toBeNull();
+    const started = { ...reservation(minutes(-5), 2), checkedInAt: at(minutes(-8)) };
+    expect(whyNotCancel(started, now)).toBe("已经签到，开始后不能取消");
+    expect(whyNotCancel(reservation(1, 3, "CANCELLED"), now)).toBe("这条预约已经取消或结束了");
+  });
+});
+
+describe("cancelPrompt", () => {
+  it("warns that the seat goes to others, and after the start that it is no violation", () => {
+    expect(cancelPrompt(reservation(1, 3), now)).toEqual({
+      blocked: null,
+      warning: CANCEL_WARNING,
+    });
+    expect(cancelPrompt(reservation(-0.1, 2), now)).toEqual({
+      blocked: null,
+      warning: "预约已经开始，现在取消不记违约，座位会放给别人。",
+    });
+    expect(cancelPrompt(reservation(-1, 1), now).blocked).toBe("签到已截止，不能再取消");
+  });
+});
+
+describe("rebookLink (REQ-M1-07)", () => {
+  it("opens the same room with the seat and the length of the reservation", () => {
+    const past = { ...reservation(-26, -24), seatId: "seat-9", roomId: "room-7" };
+    expect(rebookLink(past)).toEqual({
+      pathname: "/m1/rooms/room-7",
+      search: "?rebook=seat-9&minutes=120",
+    });
   });
 });
 
@@ -85,21 +136,99 @@ describe("historyStatus", () => {
   it("says why a reservation was cancelled when the room was taken offline", () => {
     expect(historyStatus(cancelled("room-repair"))).toEqual({
       text: "已取消：自习室维修",
-      offline: true,
+      tone: "offline",
     });
     expect(historyStatus(cancelled("room-booking"))).toEqual({
-      text: "已取消：整间教室被借用",
-      offline: true,
+      text: "已取消：自习室被整间借用",
+      tone: "offline",
+    });
+    expect(historyStatus(cancelled("retired"))).toEqual({
+      text: "已取消：座位停用",
+      tone: "offline",
+    });
+    expect(historyStatus(cancelled("hours-changed"))).toEqual({
+      text: "已取消：开放时间调整",
+      tone: "offline",
+    });
+  });
+
+  it("says when a manager voided the no-show", () => {
+    expect(historyStatus({ ...cancelled("no-show"), violationVoided: false })).toEqual({
+      text: "未签到，已自动取消（记违约）",
+      tone: "no-show",
+    });
+    expect(historyStatus({ ...cancelled("no-show"), violationVoided: true })).toEqual({
+      text: "未签到，已自动取消（违约已作废）",
+      tone: "plain",
     });
   });
 
   it("keeps the plain label for the student's own cancellation and unknown reasons", () => {
-    expect(historyStatus(cancelled("user"))).toEqual({ text: "已取消", offline: false });
+    expect(historyStatus(cancelled("user"))).toEqual({ text: "已取消", tone: "plain" });
     expect(historyStatus(cancelled("something-new")).text).toBe("已取消");
     expect(historyStatus(cancelled(null)).text).toBe("已取消");
   });
 
   it("calls a booked reservation in the history finished", () => {
-    expect(historyStatus(reservation(-3, -1))).toEqual({ text: "已结束", offline: false });
+    expect(historyStatus(reservation(-3, -1))).toEqual({ text: "已结束", tone: "plain" });
+  });
+
+  it("says a no-show was cancelled automatically and recorded", () => {
+    expect(historyStatus(cancelled("no-show"))).toEqual({
+      text: "未签到，已自动取消（记违约）",
+      tone: "no-show",
+    });
+  });
+});
+
+describe("describeViolations", () => {
+  it("says plainly whether the student has violations in the window", () => {
+    expect(describeViolations({ count: 0, days: 30 })).toBe("近 30 天没有违约");
+    expect(describeViolations({ count: 2, days: 30 })).toBe("近 30 天违约 2 次");
+  });
+});
+
+describe("checkInState (REQ-M1-05)", () => {
+  const minutes = (m: number) => m / 60;
+
+  it("opens 15 minutes before the start and closes 15 minutes after it", () => {
+    expect(checkInState(reservation(minutes(16), 2), now)).toBe("not-open");
+    expect(checkInState(reservation(minutes(15), 2), now)).toBe("open");
+    expect(checkInState(reservation(minutes(-15), 2), now)).toBe("open");
+    expect(checkInState(reservation(minutes(-16), 2), now)).toBe("closed");
+  });
+
+  it("reports a checked-in reservation as done and has nothing to say about cancelled ones", () => {
+    expect(checkInState({ ...reservation(0, 2), checkedInAt: at(0) }, now)).toBe("done");
+    expect(checkInState(reservation(0, 2, "CANCELLED"), now)).toBeNull();
+  });
+
+  it("keeps check-in open 15 minutes from the booking for a slot booked after it started", () => {
+    // Started 20 minutes ago, booked 10 minutes ago.
+    const late = { ...reservation(-20 / 60, 1), createdAt: at(-10 / 60) };
+    expect(checkInState(late, now)).toBe("open");
+    expect(checkInState(late, new Date(now.getTime() + 5 * 60_000 + 1))).toBe("closed");
+  });
+});
+
+describe("checkInTarget", () => {
+  it("picks the caller's reservation in that room that can be checked into now", () => {
+    const later = reservation(3, 5);
+    const open = reservation(0.1, 2);
+    const elsewhere = { ...reservation(0, 2), roomId: "other-room" };
+
+    expect(checkInTarget([later, elsewhere, open], "room", now)).toBe(open);
+  });
+
+  it("finds nothing when no reservation in the room is open for check-in", () => {
+    expect(
+      checkInTarget([reservation(3, 5), { ...reservation(0, 2), checkedInAt: at(0) }], "room", now),
+    ).toBeUndefined();
+  });
+});
+
+describe("formatClock", () => {
+  it("shows an instant as local hours and minutes", () => {
+    expect(formatClock("2026-11-10T02:05:00.000Z", "Asia/Shanghai")).toBe("10:05");
   });
 });

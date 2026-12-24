@@ -53,5 +53,11 @@ Related: REQ-xx / TASK-xx / 其他 ADR
 | ADR-0017 | [站内通知采用固定模板与数据库幂等投递](implemented/2026-12-20-notification-idempotency.md) | implemented |
 | ADR-0018 | [业务需求每条单独一个文件，用命令检查和生成总表](implemented/2026-12-22-requirement-files.md) | implemented |
 | ADR-0019 | [整间下架单独记录，座位占用由下架记录推算；维修优先](implemented/2026-12-22-room-blocks.md) | implemented |
+| ADR-0020 | [M1 页面采用设计稿 B，只作用于 M1；时间栏的空座数由一次查询算出](implemented/2026-12-22-m1-design-b.md) | implemented |
+| ADR-0021 | [签到码每 5 分钟换一次，教室屏幕用专用链接，扫码直达签到](implemented/2026-12-22-check-in.md) | implemented |
+| ADR-0022 | [提醒和超时取消由 M1 每分钟检查一次，消息先记在 M1 再交给消息中心](implemented/2026-12-22-reminders-and-no-shows.md) | implemented |
+| ADR-0023 | [整体检查后的修正：预约上限、晚约的人有完整签到时间、没装屏幕不算违约、参数只给系统管理员](implemented/2026-12-23-review-fixes.md) | implemented |
+| ADR-0024 | [再约由服务器推荐最近能约的时段，签到截止前都能取消，按楼宇筛选](implemented/2026-12-23-rebook-and-late-cancel.md) | implemented |
+| ADR-0025 | [M1 管理后台：自习室只注销不删除，平面图整张保存，改动带版本号，违约可以作废](implemented/2026-12-24-m1-management.md) | implemented |
 
 > ADR-0002 到 0006 是组长在搭建 base repo 时做的启动决策，已随仓库落地，因此直接记为 implemented。任何组员可以提出新的 ADR 取代它们。

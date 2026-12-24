@@ -36,8 +36,9 @@ export function createApiClient(options: ApiClientOptions) {
     path: string,
     schema: T,
     body?: unknown,
+    extraHeaders: Record<string, string> = {},
   ): Promise<z.infer<T>> {
-    const headers: Record<string, string> = { accept: "application/json" };
+    const headers: Record<string, string> = { ...extraHeaders, accept: "application/json" };
     if (body !== undefined) headers["content-type"] = "application/json";
     const token = options.getToken();
     if (token) headers.authorization = `Bearer ${token}`;
@@ -64,9 +65,13 @@ export function createApiClient(options: ApiClientOptions) {
   }
 
   return {
-    get: <T extends z.ZodTypeAny>(path: string, schema: T) => request("GET", path, schema),
+    /** `headers` carries credentials that are not the user's session, such as a screen key. */
+    get: <T extends z.ZodTypeAny>(path: string, schema: T, headers?: Record<string, string>) =>
+      request("GET", path, schema, undefined, headers),
     post: <T extends z.ZodTypeAny>(path: string, schema: T, body: unknown) =>
       request("POST", path, schema, body),
+    put: <T extends z.ZodTypeAny>(path: string, schema: T, body: unknown) =>
+      request("PUT", path, schema, body),
     delete: <T extends z.ZodTypeAny>(path: string, schema: T) => request("DELETE", path, schema),
   };
 }

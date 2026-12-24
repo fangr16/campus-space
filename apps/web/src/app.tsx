@@ -1,8 +1,15 @@
 import { Navigate, Route, Routes } from "react-router";
 import { LoginPage } from "./features/auth/LoginPage";
+import { AdminNewRoomPage } from "./features/m1/admin/AdminNewRoomPage";
+import { AdminRoomPage } from "./features/m1/admin/AdminRoomPage";
+import { AdminRoomsPage } from "./features/m1/admin/AdminRoomsPage";
+import { AdminRulesPage } from "./features/m1/admin/AdminRulesPage";
+import { AdminViolationsPage } from "./features/m1/admin/AdminViolationsPage";
+import { CheckInPage } from "./features/m1/CheckInPage";
 import { MyReservationsPage } from "./features/m1/MyReservationsPage";
 import { RoomSeatsPage } from "./features/m1/RoomSeatsPage";
 import { RoomsPage } from "./features/m1/RoomsPage";
+import { ScreenPage } from "./features/m1/ScreenPage";
 import { ApprovalQueuePage } from "./features/m2/ApprovalQueuePage";
 import { BookingFormPage } from "./features/m2/BookingFormPage";
 import { MyBookingsPage } from "./features/m2/MyBookingsPage";
@@ -10,16 +17,27 @@ import { TicketsPage } from "./features/m3/TicketsPage";
 import { NotificationsPage } from "./features/notifications/NotificationsPage";
 import { AppShell } from "./features/shell/AppShell";
 
-/** Route table. Everything under AppShell requires a session. */
+/**
+ * Route table. Everything under AppShell requires a session; the classroom screen does not,
+ * it proves itself with the room's screen key (REQ-M1-05).
+ */
 export function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/m1/screen/:roomId" element={<ScreenPage />} />
       <Route element={<AppShell />}>
         <Route index element={<Navigate to="/m1/rooms" replace />} />
         <Route path="/m1/rooms" element={<RoomsPage />} />
         <Route path="/m1/rooms/:id" element={<RoomSeatsPage />} />
         <Route path="/m1/reservations" element={<MyReservationsPage />} />
+        <Route path="/m1/check-in/:roomId/:code" element={<CheckInPage />} />
+        <Route path="/m1/admin" element={<Navigate to="/m1/admin/rooms" replace />} />
+        <Route path="/m1/admin/rooms" element={<AdminRoomsPage />} />
+        <Route path="/m1/admin/rooms/new" element={<AdminNewRoomPage />} />
+        <Route path="/m1/admin/rooms/:id" element={<AdminRoomPage />} />
+        <Route path="/m1/admin/violations" element={<AdminViolationsPage />} />
+        <Route path="/m1/admin/settings" element={<AdminRulesPage />} />
         <Route path="/m2" element={<MyBookingsPage />} />
         <Route path="/m2/new" element={<BookingFormPage />} />
         <Route path="/m2/approvals" element={<ApprovalQueuePage />} />

@@ -33,11 +33,10 @@ describe("availabilityFor", () => {
     ).toEqual({ state: "FREE", freeUntil: sooner.toISOString() });
   });
 
-  it("is RESERVED for another student's reservation, with provenance and end time", () => {
+  it("is RESERVED for another student's reservation, with its source and end but not its id", () => {
     expect(availabilityFor("s1", [row({})], new Set(), from)).toEqual({
       state: "RESERVED",
       source: "M1_RESERVATION",
-      refId: "r-other",
       until: until.toISOString(),
     });
   });

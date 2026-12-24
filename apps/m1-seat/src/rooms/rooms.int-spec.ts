@@ -330,6 +330,37 @@ describe("GET /api/m1/rooms/:id/seats", () => {
       expect(cs.freeSeatCount).toBe(1);
     });
 
+    it("counts free seats in every hour of a day for the time bar (REQ-M1-13)", async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/api/m1/rooms/${libRoomId}/occupancy`)
+        .query({ from: "2030-01-10T00:00:00.000Z", to: "2030-01-10T04:00:00.000Z" })
+        .set("authorization", `Bearer ${token([Role.STUDENT], null)}`)
+        .expect(200);
+      // 02 is blocked until 03:00; 01 and 04 are taken 02:00–04:00; 06 from 03:00.
+      expect(res.body.data).toEqual({
+        roomId: libRoomId,
+        seatCount: 5,
+        slots: [
+          { from: "2030-01-10T00:00:00.000Z", to: "2030-01-10T01:00:00.000Z", free: 4 },
+          { from: "2030-01-10T01:00:00.000Z", to: "2030-01-10T02:00:00.000Z", free: 4 },
+          { from: "2030-01-10T02:00:00.000Z", to: "2030-01-10T03:00:00.000Z", free: 2 },
+          { from: "2030-01-10T03:00:00.000Z", to: "2030-01-10T04:00:00.000Z", free: 2 },
+        ],
+      });
+    });
+
+    it("hides another department's room and requires both bounds on the occupancy query", async () => {
+      await request(app.getHttpServer())
+        .get(`/api/m1/rooms/${csRoomId}/occupancy?${windowQuery}`)
+        .set("authorization", `Bearer ${token([Role.STUDENT], "EE")}`)
+        .expect(404);
+      const half = await request(app.getHttpServer())
+        .get(`/api/m1/rooms/${libRoomId}/occupancy?from=${WINDOW.from.toISOString()}`)
+        .set("authorization", `Bearer ${token([Role.STUDENT], null)}`)
+        .expect(400);
+      expect(half.body.error.code).toBe("VALIDATION_FAILED");
+    });
+
     it("rejects a half window or an inverted one with VALIDATION_FAILED", async () => {
       const half = await request(app.getHttpServer())
         .get(`/api/m1/rooms/${libRoomId}/seats?from=${WINDOW.from.toISOString()}`)

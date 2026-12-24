@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "antd";
+import { useRef } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router";
 import { authStore, useSession } from "../../lib/app-context";
 import { fetchNotifications, notificationQueryKey } from "../notifications/api";
@@ -19,12 +20,18 @@ const NAV = [
 export function AppShell() {
   const session = useSession();
   const location = useLocation();
+  // A deliberate sign-out starts the next login afresh; only a lost session or a signed-out
+  // deep link carries `from`, so the login can return the visitor where they were.
+  const signedOut = useRef(false);
   const inbox = useQuery({
     queryKey: notificationQueryKey(session?.user.sub ?? "anonymous"),
     queryFn: fetchNotifications,
     enabled: Boolean(session),
   });
-  if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!session) {
+    const state = signedOut.current ? undefined : { from: location.pathname };
+    return <Navigate to="/login" replace state={state} />;
+  }
   const unreadLabel = unreadBadgeText(inbox.data?.unreadCount ?? 0);
 
   return (
@@ -64,7 +71,13 @@ export function AppShell() {
             {session.user.displayName}
             <span className="shell__roles">（{session.user.roles.join(", ")}）</span>
           </span>
-          <Button size="small" onClick={() => authStore.signOut()}>
+          <Button
+            size="small"
+            onClick={() => {
+              signedOut.current = true;
+              authStore.signOut();
+            }}
+          >
             退出
           </Button>
         </span>

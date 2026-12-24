@@ -1,0 +1,536 @@
+/*
+ * M1 management pages (TASK-014) in design B「安静自习」: the students' sage page and white
+ * cards, with the ink-dark pill for "you are here" and honey for what still needs doing.
+ * Floor-plan geometry reuses the students' seat-map classes; only editing states live here.
+ */
+
+/* ---- sections of the management area ---- */
+.m1 .admin-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  justify-self: start;
+  padding: 4px;
+  border-radius: 999px;
+  background: oklch(92.5% 0.008 165);
+}
+
+.m1 .admin-nav a {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-4);
+  border-radius: 999px;
+  color: var(--m1-ink);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.m1 .admin-nav a:hover {
+  background: oklch(88% 0.015 165);
+}
+
+.m1 .admin-nav a.active {
+  background: var(--m1-ink);
+  color: var(--m1-surface);
+}
+
+.m1 .admin-nav a:focus-visible {
+  outline: 2px solid var(--m1-green);
+  outline-offset: 2px;
+}
+
+.admin-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.admin-search {
+  width: min(260px, 100%);
+}
+
+.admin-card {
+  padding: var(--space-5);
+}
+
+.admin-retired {
+  background: var(--m1-taken);
+  border-radius: var(--m1-radius);
+  padding: var(--space-3) var(--space-4);
+}
+
+/* ---- room list: one row per room, the code as a stamp ---- */
+.admin-rooms {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.m1 a.admin-room {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--m1-radius);
+  background: var(--m1-surface);
+  box-shadow: var(--m1-shadow);
+  color: var(--m1-ink);
+  text-decoration: none;
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.m1 a.admin-room:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 1px 1px oklch(30% 0.035 170 / 0.05),
+    0 18px 36px -24px oklch(30% 0.035 170 / 0.6);
+}
+
+.m1 a.admin-room:focus-visible {
+  outline: 2px solid var(--m1-green);
+  outline-offset: 2px;
+}
+
+.admin-room__code {
+  justify-self: start;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: var(--m1-green-soft);
+  color: var(--m1-green-strong);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.admin-room__main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.admin-room__name {
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.admin-room__meta {
+  color: var(--m1-soft);
+  font-size: var(--text-sm);
+}
+
+.admin-room__counts {
+  display: flex;
+  gap: var(--space-4);
+  color: var(--m1-soft);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.admin-room__counts b {
+  color: var(--m1-ink);
+  font-size: 1.05rem;
+}
+
+.admin-room__flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: end;
+  min-width: 6rem;
+}
+
+.admin-flag {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--m1-taken);
+  color: var(--m1-soft);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.admin-flag[data-tone="todo"] {
+  background: var(--m1-honey-soft);
+  color: oklch(45% 0.09 65);
+}
+
+.m1 a.admin-room[data-retired="true"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--m1-line);
+  color: var(--m1-soft);
+}
+
+.m1 a.admin-room[data-retired="true"] .admin-room__code {
+  background: var(--m1-taken);
+  color: var(--m1-taken-ink);
+}
+
+@media (max-width: 720px) {
+  .m1 a.admin-room {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .admin-room__counts,
+  .admin-room__flags {
+    grid-column: 1 / -1;
+    justify-content: start;
+  }
+}
+
+/* ---- room form ---- */
+.room-form__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 0 var(--space-5);
+}
+
+.room-form__wide {
+  grid-column: 1 / -1;
+}
+
+.room-form__actions {
+  display: flex;
+  justify-content: end;
+  gap: var(--space-2);
+}
+
+/* ---- floor-plan editor ---- */
+.layout-editor {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+
+.layout-editor__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.layout-editor__title {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.layout-editor__tally {
+  margin: 0;
+  color: var(--m1-soft);
+  font-size: var(--text-sm);
+}
+
+.layout-editor__tally b {
+  color: var(--m1-ink);
+}
+
+.layout-editor__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.layout-editor__zoom {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.layout-editor__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .layout-editor__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.layout-canvas__grid-line {
+  fill: none;
+  stroke: oklch(86% 0.015 165);
+  stroke-width: 0.025;
+}
+
+.layout-canvas__grid {
+  fill: url(#layout-grid);
+}
+
+.layout-canvas__item {
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+}
+
+.layout-canvas__item:active {
+  cursor: grabbing;
+}
+
+/* Retired first, then hover and selection over it, then a fault outline over everything. */
+.seat-map__seat.layout-canvas__item[data-retired="true"] rect {
+  fill: var(--m1-taken);
+  stroke: var(--m1-taken-ink);
+  stroke-dasharray: 0.12 0.1;
+  filter: none;
+}
+
+.seat-map__seat.layout-canvas__item[data-retired="true"] text {
+  fill: var(--m1-taken-ink);
+}
+
+.seat-map__seat.layout-canvas__item:hover rect,
+.seat-map__seat.layout-canvas__item:focus-visible rect {
+  fill: var(--m1-green-soft);
+  stroke: var(--m1-green);
+}
+
+.seat-map__seat.layout-canvas__item[data-selected="true"] rect {
+  fill: var(--m1-green);
+  stroke: var(--m1-green-strong);
+}
+
+.seat-map__seat.layout-canvas__item[data-selected="true"] text {
+  fill: var(--m1-surface);
+}
+
+.seat-map__seat.layout-canvas__item[data-faulty="true"] rect {
+  stroke: var(--m1-blocked-ink);
+  stroke-width: 0.1;
+}
+
+/* The grab ring stays invisible until the outlet is pointed at or chosen. */
+.seat-map__outlet .layout-canvas__handle {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 0.08;
+}
+
+.seat-map__outlet.layout-canvas__item:hover .layout-canvas__handle,
+.seat-map__outlet.layout-canvas__item:focus-visible .layout-canvas__handle,
+.seat-map__outlet.layout-canvas__item[data-selected="true"] .layout-canvas__handle {
+  fill: var(--m1-surface);
+  stroke: var(--m1-green);
+}
+
+.seat-map__outlet.layout-canvas__item[data-faulty="true"] .layout-canvas__handle {
+  fill: var(--m1-surface);
+  stroke: var(--m1-blocked-ink);
+}
+
+.layout-canvas .seat-map__ranges circle[data-selected="true"] {
+  stroke: var(--m1-honey);
+  stroke-width: 0.05;
+  stroke-dasharray: 0.2 0.14;
+}
+
+.layout-editor__problems {
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-7, 2.25rem);
+  border-radius: var(--m1-radius);
+  background: var(--m1-blocked);
+  color: var(--m1-blocked-ink);
+  font-weight: 600;
+}
+
+.layout-editor__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--m1-line);
+}
+
+.layout-editor__status {
+  margin: 0 auto 0 0;
+  color: var(--m1-soft);
+  font-size: var(--text-sm);
+}
+
+/* ---- side panel of the selected item ---- */
+.item-panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--m1-radius);
+  background: var(--m1-sunken);
+  box-shadow: inset 0 0 0 1px var(--m1-line);
+}
+
+@media (min-width: 961px) {
+  .item-panel {
+    position: sticky;
+    top: var(--space-4);
+  }
+}
+
+.item-panel__title {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.item-panel__field {
+  display: grid;
+  gap: 4px;
+  font-size: var(--text-sm);
+  color: var(--m1-soft);
+}
+
+.item-panel__field .ant-input-number {
+  width: 100%;
+}
+
+.item-panel__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.item-panel__switch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+
+.item-panel__warn {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--m1-radius-sm);
+  background: var(--m1-honey-soft);
+  box-shadow: inset 3px 0 0 var(--m1-honey);
+  font-size: var(--text-sm);
+}
+
+.item-panel__note {
+  margin: 0;
+  color: var(--m1-soft);
+  font-size: var(--text-sm);
+}
+
+.item-panel__tips {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: var(--space-2);
+  color: var(--m1-soft);
+  font-size: var(--text-sm);
+}
+
+/* ---- "加一片座位" popover ---- */
+.add-seats {
+  display: grid;
+  gap: var(--space-3);
+  width: min(300px, 80vw);
+}
+
+.add-seats__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.add-seats__field {
+  display: grid;
+  gap: 4px;
+  font-size: var(--text-sm);
+}
+
+.add-seats__field .ant-input-number {
+  width: 100%;
+}
+
+.add-seats__note {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: oklch(50% 0.025 170);
+}
+
+/* ---- screen link ---- */
+.screen-dialog {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+
+.screen-dialog .screen-dialog__link.ant-typography {
+  justify-self: stretch;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--m1-radius-sm);
+  background: oklch(97.6% 0.008 165);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: var(--text-sm);
+  word-break: break-all;
+}
+
+/* ---- booking rules ---- */
+.rules-form {
+  max-width: 34rem;
+}
+
+.rules-form .ant-input-number {
+  width: 10rem;
+}
+
+.rules-form__zone {
+  color: var(--m1-soft);
+  font-size: var(--text-sm);
+}
+
+/* ---- violations ---- */
+.violations {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.violations__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.violations__room {
+  width: min(260px, 100%);
+}
+
+.violations__day {
+  width: 11rem;
+}
+
+.violations__student {
+  width: min(220px, 100%);
+}
+
+.violations__filters .ant-btn {
+  margin-left: auto;
+}
+
+.violations__note {
+  margin: 0;
+  color: var(--m1-soft);
+  font-size: var(--text-sm);
+}
+
+.violations__status[data-voided="true"] {
+  color: var(--m1-soft);
+}
+
+.violations__status[data-voided="false"] {
+  color: var(--m1-blocked-ink);
+  font-weight: 600;
+}

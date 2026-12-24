@@ -9,10 +9,10 @@ import { SeatStatusSourceSchema } from "./seat-status";
  * The receiving service (M1) persists a SeatStatus row per seat with `source` and `refId`.
  */
 export const RoomBlockRequestSchema = z.object({
-  roomId: z.string().min(1),
+  roomId: z.string().min(1).max(100),
   source: SeatStatusSourceSchema.exclude(["M1_RESERVATION"]),
   /** Ticket id (M3) or booking id (M2). Used to release the block later. */
-  refId: z.string().min(1),
+  refId: z.string().min(1).max(100),
   from: z.string().datetime(),
   to: z.string().datetime(),
   reason: z.string().max(200).optional(),
@@ -20,9 +20,9 @@ export const RoomBlockRequestSchema = z.object({
 export type RoomBlockRequest = z.infer<typeof RoomBlockRequestSchema>;
 
 export const RoomReleaseRequestSchema = z.object({
-  roomId: z.string().min(1),
+  roomId: z.string().min(1).max(100),
   source: SeatStatusSourceSchema.exclude(["M1_RESERVATION"]),
-  refId: z.string().min(1),
+  refId: z.string().min(1).max(100),
 });
 export type RoomReleaseRequest = z.infer<typeof RoomReleaseRequestSchema>;
 

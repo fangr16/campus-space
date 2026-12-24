@@ -69,6 +69,8 @@ test.describe("phone layout (REQ-M1-11)", () => {
 
     await list.getByRole("button", { name: "取消座位 05" }).click();
     await card.getByRole("button", { name: /取消预约/ }).click();
+    // Cancelling cannot be undone, so it asks first.
+    await page.locator(".ant-popconfirm").getByRole("button", { name: "取消预约" }).click();
     await expect(list.locator('[data-seat-code="05"]')).toHaveAttribute("data-state", "FREE");
     await cancelAllMine(page, token);
   });

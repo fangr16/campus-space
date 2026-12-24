@@ -103,6 +103,27 @@ export const PowerOutletDtoSchema = z.object({
 });
 export type PowerOutletDto = z.infer<typeof PowerOutletDtoSchema>;
 
+/** Anything with a position on the floor plan. */
+export interface GridPoint {
+  x: number;
+  y: number;
+}
+
+/** Squared Euclidean distance in grid units; integers in, integer out, no rounding. */
+export function squaredDistance(a: GridPoint, b: GridPoint): number {
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  return dx * dx + dy * dy;
+}
+
+/**
+ * True when the seat lies within the outlet's reach, boundary included (REQ-M1-10). Shared so
+ * the server's power flag and the management editor's preview can never disagree.
+ */
+export function isCoveredBy(seat: GridPoint, outlet: GridPoint & { range: number }): boolean {
+  return squaredDistance(seat, outlet) <= outlet.range * outlet.range;
+}
+
 /** Longest window a list endpoint answers for; wider spans would scan a room's whole history. */
 export const MAX_WINDOW_HOURS = 24;
 
@@ -156,6 +177,34 @@ export const SeatQuerySchema = z
   })
   .superRefine(checkWindow);
 export type SeatQuery = z.infer<typeof SeatQuerySchema>;
+
+/**
+ * Query string for GET /api/m1/rooms/:id/occupancy: the stretch of one day to count, usually
+ * opening to closing time as the client computes it in the room's zone. Both bounds required.
+ */
+export const OccupancyQuerySchema = z
+  .object({
+    from: z.string().datetime({ offset: true }),
+    to: z.string().datetime({ offset: true }),
+  })
+  .superRefine(checkWindow);
+export type OccupancyQuery = z.infer<typeof OccupancyQuerySchema>;
+
+/** Free seats in one reservation slot: seats with no status touching [from, to). */
+export const SlotOccupancySchema = z.object({
+  from: z.string().datetime(),
+  to: z.string().datetime(),
+  free: z.number().int().nonnegative(),
+});
+export type SlotOccupancy = z.infer<typeof SlotOccupancySchema>;
+
+/** Per-slot free counts that the time bar draws as small bars (REQ-M1-13, design B). */
+export const RoomOccupancySchema = z.object({
+  roomId: z.string(),
+  seatCount: z.number().int().nonnegative(),
+  slots: z.array(SlotOccupancySchema),
+});
+export type RoomOccupancy = z.infer<typeof RoomOccupancySchema>;
 
 export const RoomSeatsResponseSchema = z.object({
   room: RoomDtoSchema,
@@ -215,28 +264,74 @@ export const ReservationRule = {
   USER_OVERLAP: "user-overlap",
   SEAT_OVERLAP: "seat-overlap",
   NOT_BOOKED: "not-booked",
+  /** Cancelling: the reservation started and its check-in has closed (REQ-M1-04). */
   ALREADY_STARTED: "already-started",
+  /** The slot started so long ago that check-in has closed; booking it would be a no-show. */
+  BOOKING_CLOSED: "booking-closed",
+  /** The start is further ahead than `reservation.bookAheadDays` allows. */
+  TOO_FAR_AHEAD: "too-far-ahead",
+  /** The caller already holds `reservation.maxUpcoming` reservations that have not started. */
+  TOO_MANY_UPCOMING: "too-many-upcoming",
+  /** The room is under repair or booked as a whole; `details.blockedBy` names the source. */
+  SEAT_BLOCKED: "seat-blocked",
+  /** Check-in (REQ-M1-05): opens 15 minutes before the start and closes 15 minutes after. */
+  CHECK_IN_NOT_OPEN: "check-in-not-open",
+  CHECK_IN_CLOSED: "check-in-closed",
+  ALREADY_CHECKED_IN: "already-checked-in",
+  /** The room has no classroom screen set up, so no code exists to check in with. */
+  CHECK_IN_UNAVAILABLE: "check-in-unavailable",
+  WRONG_CODE: "wrong-code",
+  /** The code was valid earlier today; the screen has moved on to a newer one. */
+  CODE_EXPIRED: "code-expired",
+  /** Too many wrong codes in a row; `details.lockedUntil` says when trying is allowed again. */
+  CHECK_IN_LOCKED: "check-in-locked",
 } as const;
 export type ReservationRule = (typeof ReservationRule)[keyof typeof ReservationRule];
 
 /**
- * Values of `ReservationDto.cancelReason`: the student cancelled, or the room was taken offline
- * by a repair (M3) or a whole-room booking (M2). Neither of the latter counts as a no-show.
+ * Values of `ReservationDto.cancelReason`: the student cancelled, the room was taken offline by
+ * a repair (M3) or a whole-room booking (M2), or a manager retired the room or the seat or moved
+ * its opening hours off the booking (REQ-M1-02), none of which counts as a no-show; or nobody
+ * checked in within 15 minutes of the start (REQ-M1-06), which records one violation.
  */
 export const ReservationCancelReason = {
   USER: "user",
   ROOM_REPAIR: "room-repair",
   ROOM_BOOKING: "room-booking",
+  RETIRED: "retired",
+  HOURS_CHANGED: "hours-changed",
+  NO_SHOW: "no-show",
 } as const;
 export type ReservationCancelReason =
   (typeof ReservationCancelReason)[keyof typeof ReservationCancelReason];
 
 export const CreateReservationRequestSchema = z.object({
-  seatId: z.string().min(1),
+  seatId: z.string().min(1).max(100),
   from: z.string().datetime({ offset: true }),
   to: z.string().datetime({ offset: true }),
 });
 export type CreateReservationRequest = z.infer<typeof CreateReservationRequestSchema>;
+
+/**
+ * GET /api/m1/reservations/next-slot?seatId=&minutes= (REQ-M1-07 再次预约): the earliest window
+ * of `minutes` the caller could book on the seat. The server caps `minutes` at the longest
+ * reservation allowed and rounds it down to whole slots.
+ */
+export const NextSlotQuerySchema = z.object({
+  seatId: z.string().min(1).max(100),
+  minutes: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(24 * 60),
+});
+export type NextSlotQuery = z.infer<typeof NextSlotQuerySchema>;
+
+/** `slot` is null when the seat has no such window within the book-ahead days. */
+export const NextSlotSchema = z.object({
+  slot: z.object({ from: z.string().datetime(), to: z.string().datetime() }).nullable(),
+});
+export type NextSlot = z.infer<typeof NextSlotSchema>;
 
 export const ReservationDtoSchema = z.object({
   id: z.string(),
@@ -250,9 +345,51 @@ export const ReservationDtoSchema = z.object({
   to: z.string().datetime(),
   status: ReservationStatusSchema,
   cancelReason: z.string().nullable(),
+  /** When the student checked in at the seat (REQ-M1-05); null until then. */
+  checkedInAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),
+  /** Only on a no-show: true once a manager voided its violation (REQ-M1-06). */
+  violationVoided: z.boolean().optional(),
 });
 export type ReservationDto = z.infer<typeof ReservationDtoSchema>;
+
+/** Days counted by GET /api/m1/violations/me. Violations are recorded only (REQ-M1-06). */
+export const VIOLATION_WINDOW_DAYS = 30;
+
+/** GET /api/m1/violations/me: the caller's no-shows within the last `days` days. */
+export const ViolationSummarySchema = z.object({
+  count: z.number().int().nonnegative(),
+  days: z.number().int().positive(),
+});
+export type ViolationSummary = z.infer<typeof ViolationSummarySchema>;
+
+/** Body of POST /api/m1/reservations/:id/check-in: the code shown on the classroom screen. */
+export const CheckInRequestSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, "the code is six digits"),
+});
+export type CheckInRequest = z.infer<typeof CheckInRequestSchema>;
+
+/** Header carrying a classroom screen's key; the key never travels in a URL the server logs. */
+export const SCREEN_KEY_HEADER = "x-screen-key";
+
+/**
+ * What GET /api/m1/screens/:roomId gives the classroom screen (REQ-M1-05): the current check-in
+ * code, when it is replaced, and how many seats are free right now. Opened with the room's
+ * screen key, never with a user session.
+ */
+export const RoomScreenSchema = z.object({
+  roomId: z.string(),
+  roomCode: z.string(),
+  roomName: z.string(),
+  code: z.string().regex(/^\d{6}$/),
+  validUntil: z.string().datetime(),
+  seatCount: z.number().int().nonnegative(),
+  freeNow: z.number().int().nonnegative(),
+});
+export type RoomScreen = z.infer<typeof RoomScreenSchema>;
 
 /* ----------------------------------------------------------------------------------------- */
 /* Module settings (REQ-M1-01, REQ-M1-04 "参数可调")                                           */
@@ -262,6 +399,10 @@ export const SettingKey = {
   RESERVATION_MAX_HOURS: "reservation.maxHours",
   RESERVATION_SLOT_MINUTES: "reservation.slotMinutes",
   ROOM_TIMEZONE: "room.timezone",
+  /** How many days, today included, a student may book in (default 3: today to the day after tomorrow). */
+  RESERVATION_BOOK_AHEAD_DAYS: "reservation.bookAheadDays",
+  /** How many not-yet-started reservations one student may hold at once (default 3). */
+  RESERVATION_MAX_UPCOMING: "reservation.maxUpcoming",
 } as const;
 export type SettingKey = (typeof SettingKey)[keyof typeof SettingKey];
 

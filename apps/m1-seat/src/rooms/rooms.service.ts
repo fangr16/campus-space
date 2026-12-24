@@ -1,16 +1,20 @@
 import type {
   JwtPayload,
+  OccupancyQuery,
   RoomDto,
   RoomLookupV2,
+  RoomOccupancy,
   RoomQuery,
   RoomSeatsResponse,
   SeatQuery,
 } from "@campus/contracts";
 import { Injectable, NotFoundException } from "@nestjs/common";
+import { SettingsService } from "../settings/settings.service";
 import { canSeeRoom, roomVisibilityFor } from "./room-visibility";
 import { RoomsRepository } from "./rooms.repository";
 import { availabilityFor, windowOf } from "./seat-availability";
 import { withDerivedPower } from "./seat-power";
+import { alignToSlot, slotOccupancy } from "./slot-occupancy";
 
 /**
  * Read side of room and seat master data (REQ-M1-07 search, REQ-M1-09 power filter,
@@ -19,7 +23,10 @@ import { withDerivedPower } from "./seat-power";
  */
 @Injectable()
 export class RoomsService {
-  constructor(private readonly rooms: RoomsRepository) {}
+  constructor(
+    private readonly rooms: RoomsRepository,
+    private readonly settings: SettingsService,
+  ) {}
 
   async lookup(roomId: string): Promise<RoomLookupV2> {
     const room = await this.rooms.findRoomLookup(roomId);
@@ -48,10 +55,7 @@ export class RoomsService {
    * window every seat carries its availability for the caller (REQ-M1-11).
    */
   async listSeats(user: JwtPayload, roomId: string, query: SeatQuery): Promise<RoomSeatsResponse> {
-    const room = await this.rooms.findRoomById(roomId);
-    if (!room || !canSeeRoom(roomVisibilityFor(user), room.departmentId)) {
-      throw new NotFoundException("room not found");
-    }
+    const room = await this.visibleRoom(user, roomId);
     const [rawSeats, outlets] = await Promise.all([
       this.rooms.findSeats(room.id),
       this.rooms.findOutlets(room.id),
@@ -76,5 +80,47 @@ export class RoomsService {
       outlets,
       window: { from: window.from.toISOString(), to: window.to.toISOString() },
     };
+  }
+
+  /**
+   * Free seats in every reservation slot of [from, to), for the small bars under each hour of
+   * the time bar (REQ-M1-13, design B). One query for the whole stretch instead of one per hour.
+   */
+  async occupancy(user: JwtPayload, roomId: string, query: OccupancyQuery): Promise<RoomOccupancy> {
+    const room = await this.visibleRoom(user, roomId);
+    const settings = await this.settings.getReservationSettings();
+    // Count on the grid reservations start on, so every bar lines up with a start button.
+    const range = {
+      from: alignToSlot(new Date(query.from), settings.slotMinutes, settings.timezone),
+      to: new Date(query.to),
+    };
+    const [seats, statuses] = await Promise.all([
+      this.rooms.findSeats(room.id),
+      this.rooms.findOverlappingStatuses(room.id, range),
+    ]);
+    const slots = slotOccupancy(
+      seats.map((seat) => seat.id),
+      statuses,
+      range,
+      settings.slotMinutes,
+    );
+    return {
+      roomId: room.id,
+      seatCount: seats.length,
+      slots: slots.map((slot) => ({
+        from: slot.from.toISOString(),
+        to: slot.to.toISOString(),
+        free: slot.free,
+      })),
+    };
+  }
+
+  /** The room, or not found when it does not exist or the caller may not see it. */
+  private async visibleRoom(user: JwtPayload, roomId: string): Promise<RoomDto> {
+    const room = await this.rooms.findRoomById(roomId);
+    if (!room || !canSeeRoom(roomVisibilityFor(user), room.departmentId)) {
+      throw new NotFoundException("room not found");
+    }
+    return room;
   }
 }

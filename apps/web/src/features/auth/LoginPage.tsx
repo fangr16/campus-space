@@ -1,9 +1,10 @@
 import { type LoginRequest, LoginResponseSchema } from "@campus/contracts";
 import { useMutation } from "@tanstack/react-query";
 import { Alert, Button, Form, Input } from "antd";
-import { Navigate, useNavigate } from "react-router";
+import { Navigate, useLocation, useNavigate } from "react-router";
 import { ApiClientError } from "../../lib/api-client";
 import { api, authStore, useSession } from "../../lib/app-context";
+import { returnPathFrom } from "./login.model";
 
 const MESSAGES: Record<string, string> = {
   UNAUTHENTICATED: "用户名或密码不正确",
@@ -14,16 +15,18 @@ const MESSAGES: Record<string, string> = {
 export function LoginPage() {
   const session = useSession();
   const navigate = useNavigate();
+  const location = useLocation();
+  const destination = returnPathFrom(location.state);
   const login = useMutation({
     mutationFn: (values: LoginRequest) =>
       api.post("/api/platform/auth/login", LoginResponseSchema, values),
     onSuccess: (data) => {
       authStore.signIn({ accessToken: data.accessToken, user: data.user });
-      navigate("/m1/rooms", { replace: true });
+      navigate(destination, { replace: true });
     },
   });
 
-  if (session) return <Navigate to="/m1/rooms" replace />;
+  if (session) return <Navigate to={destination} replace />;
 
   const errorText =
     login.error instanceof ApiClientError

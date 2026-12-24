@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  CheckInRequestSchema,
   ClockTimeSchema,
+  OccupancyQuerySchema,
   RoomLookupSchema,
   RoomLookupV2Schema,
+  RoomOccupancySchema,
   RoomQuerySchema,
+  RoomScreenSchema,
   SeatQuerySchema,
 } from "./m1";
 
@@ -120,5 +124,53 @@ describe("RoomQuerySchema limits", () => {
   it("rejects keywords and buildings longer than 50 characters", () => {
     expect(RoomQuerySchema.safeParse({ keyword: "x".repeat(51) }).success).toBe(false);
     expect(RoomQuerySchema.safeParse({ building: "x".repeat(50) }).success).toBe(true);
+  });
+});
+
+describe("occupancy contracts (REQ-M1-13)", () => {
+  const day = { from: "2026-12-22T23:00:00.000Z", to: "2026-12-23T14:00:00.000Z" };
+
+  it("requires both bounds of the day being asked about", () => {
+    expect(OccupancyQuerySchema.safeParse(day).success).toBe(true);
+    expect(OccupancyQuerySchema.safeParse({ from: day.from }).success).toBe(false);
+    expect(OccupancyQuerySchema.safeParse({}).success).toBe(false);
+  });
+
+  it("rejects an inverted window or one wider than a day", () => {
+    expect(OccupancyQuerySchema.safeParse({ from: day.to, to: day.from }).success).toBe(false);
+    const tooWide = { from: day.from, to: "2026-12-24T00:00:00.000Z" };
+    expect(OccupancyQuerySchema.safeParse(tooWide).success).toBe(false);
+  });
+
+  it("parses a response and refuses negative free counts", () => {
+    const slot = { from: day.from, to: "2026-12-23T00:00:00.000Z", free: 12 };
+    const response = { roomId: "room-1", seatCount: 40, slots: [slot] };
+    expect(RoomOccupancySchema.parse(response)).toEqual(response);
+    expect(
+      RoomOccupancySchema.safeParse({ ...response, slots: [{ ...slot, free: -1 }] }).success,
+    ).toBe(false);
+  });
+});
+
+describe("check-in contracts (REQ-M1-05)", () => {
+  it("accepts exactly six digits as a check-in code, trimming spaces", () => {
+    expect(CheckInRequestSchema.parse({ code: " 042917 " })).toEqual({ code: "042917" });
+    for (const code of ["42917", "0429170", "04a917", ""]) {
+      expect(CheckInRequestSchema.safeParse({ code }).success).toBe(false);
+    }
+  });
+
+  it("parses what the classroom screen shows", () => {
+    const screen = {
+      roomId: "room-1",
+      roomCode: "LIB-301",
+      roomName: "图书馆三楼自习室",
+      code: "042917",
+      validUntil: "2026-12-23T02:05:00.000Z",
+      seatCount: 40,
+      freeNow: 31,
+    };
+    expect(RoomScreenSchema.parse(screen)).toEqual(screen);
+    expect(RoomScreenSchema.safeParse({ ...screen, code: "4291" }).success).toBe(false);
   });
 });
