@@ -16,7 +16,7 @@ import { CLOCK, type Clock } from "../clock";
 import { canSeeRoom, roomVisibilityFor } from "../rooms/room-visibility";
 import { SettingsService } from "../settings/settings.service";
 import { validateReservationWindow } from "./reservation-rules";
-import { ReservationsRepository, SeatTakenError } from "./reservations.repository";
+import { NotBookedError, ReservationsRepository, SeatTakenError } from "./reservations.repository";
 
 /**
  * Seat reservations (REQ-M1-04). Rules are checked in application code for a clear error;
@@ -92,7 +92,18 @@ export class ReservationsService {
         rule: ReservationRule.ALREADY_STARTED,
       });
     }
-    return this.reservations.cancel(id, "user", now);
+    try {
+      return await this.reservations.cancel(id, "user", now);
+    } catch (error: unknown) {
+      // A repair or booking took the room meanwhile; its reason stays on the reservation.
+      if (error instanceof NotBookedError) {
+        throw new ConflictException({
+          message: "reservation is no longer booked",
+          rule: ReservationRule.NOT_BOOKED,
+        });
+      }
+      throw error;
+    }
   }
 
   listMine(user: JwtPayload): Promise<ReservationDto[]> {

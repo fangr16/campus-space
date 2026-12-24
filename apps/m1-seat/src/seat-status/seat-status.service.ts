@@ -61,6 +61,14 @@ export class SeatStatusService {
   release(request: RoomReleaseRequest): Promise<RoomBlockResult> {
     const { roomId, source, refId } = request;
     return this.inRoom(roomId, async (tx, now) => {
+      // A reference blocks one room; "releasing" it from another would leave that room held.
+      const existing = await this.repository.findBlock(tx, source, refId);
+      if (existing && existing.roomId !== roomId) {
+        throw new ConflictException({
+          message: `${source} ${refId} blocks another room`,
+          rule: SeatBlockRule.ROOM_MISMATCH,
+        });
+      }
       const released = await this.repository.releaseBlock(tx, roomId, source, refId, now);
       if (!released) return { roomId, affectedSeats: 0 };
       return { roomId, affectedSeats: await this.rederive(tx, roomId, now) };

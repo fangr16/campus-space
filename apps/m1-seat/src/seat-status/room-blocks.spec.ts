@@ -103,6 +103,13 @@ describe("blockRejection", () => {
     );
   });
 
+  it("accepts a room booking while a repair is only scheduled, not yet started", () => {
+    expect(blockRejection("M2_ROOM_BOOKING", "b-9", [repair(at(7))], NOW)).toBeNull();
+    expect(blockRejection("M2_ROOM_BOOKING", "b-9", [repair(NOW)], NOW)).toBe(
+      SeatBlockRule.ROOM_UNDER_REPAIR,
+    );
+  });
+
   it("accepts a room booking once the repair has ended, including one that ends right now", () => {
     expect(blockRejection("M2_ROOM_BOOKING", "b-9", [repair(at(1), at(5))], NOW)).toBeNull();
     expect(blockRejection("M2_ROOM_BOOKING", "b-9", [repair(at(1), NOW)], NOW)).toBeNull();

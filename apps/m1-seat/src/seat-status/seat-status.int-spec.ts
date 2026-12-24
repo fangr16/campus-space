@@ -306,6 +306,34 @@ describe("POST /api/m1/seat-status/release", () => {
     await reserve("alice", seatIds[0] ?? "", 2, 3).expect(201);
   });
 
+  it("refuses to release a block from another room and keeps the room offline", async () => {
+    await repair().expect(200);
+
+    const res = await internal("release", {
+      roomId: otherRoomId,
+      source: "M3_REPAIR",
+      refId: "ticket-1",
+    }).expect(409);
+
+    expect(res.body.error.details.rule).toBe("room-mismatch");
+    const block = await prisma.roomBlock.findFirstOrThrow({ where: { refId: "ticket-1" } });
+    expect(block.releasedAt).toBeNull();
+  });
+
+  it("keeps M1's own reservations out of room blocks, even written directly", async () => {
+    await expect(
+      prisma.roomBlock.create({
+        data: {
+          roomId,
+          source: "M1_RESERVATION",
+          refId: "not-a-block",
+          from: new Date(),
+          to: new Date(Date.now() + 3_600_000),
+        },
+      }),
+    ).rejects.toThrow(/room_blocks_source_check/);
+  });
+
   it("answers zero affected seats for a block that does not exist", async () => {
     const res = await internal("release", { roomId, source: "M3_REPAIR", refId: "nope" }).expect(
       200,

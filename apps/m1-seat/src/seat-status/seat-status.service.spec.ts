@@ -153,6 +153,15 @@ describe("SeatStatusService.release", () => {
     expect(repository.rewrites.at(-1)?.segments.map((s) => s.refId)).toEqual(["booking-1"]);
   });
 
+  it("refuses to release a reference from a room it does not block, keeping it held", async () => {
+    await service.block(repair);
+
+    expect(
+      await ruleOf(service.release({ roomId: "room-2", source: "M3_REPAIR", refId: "ticket-1" })),
+    ).toBe("room-mismatch");
+    expect(repository.blocks.find((b) => b.refId === "ticket-1")?.released).toBe(false);
+  });
+
   it("affects no seats and rewrites nothing for a block that is not active", async () => {
     const result = await service.release({ roomId: "room-1", source: "M3_REPAIR", refId: "nope" });
 

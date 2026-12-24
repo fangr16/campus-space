@@ -25,10 +25,12 @@ export interface NewBlock extends BlockRecord {
 const MAX_ATTEMPTS = 3;
 
 /**
- * M3 calls us inside its own transaction and gives up after 3 s. Finishing (or failing) within
- * 2 s keeps M1 from committing a block after the caller has already rolled back.
+ * M3 calls us inside its own transaction and gives up after 3 s. Every attempt together, waits
+ * for a connection included, ends within 2.5 s, so M1 never commits a block after the caller has
+ * already rolled back; an attempt is not started with less than MIN_ATTEMPT_MS left.
  */
-const TRANSACTION_LIMITS = { maxWait: 1_000, timeout: 2_000 };
+export const LOCK_BUDGET_MS = 2_500;
+const MIN_ATTEMPT_MS = 300;
 
 /**
  * Data access for whole-room blocks. Every write runs inside `withRoomLock`, which holds the
@@ -39,16 +41,23 @@ export class SeatStatusRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async withRoomLock<T>(roomId: string, work: (tx: Tx) => Promise<T>): Promise<T> {
+    const deadline = Date.now() + LOCK_BUDGET_MS;
     for (let attempt = 1; ; attempt++) {
+      const left = deadline - Date.now();
+      const maxWait = Math.min(1_000, Math.floor(left / 3));
       try {
-        return await this.prisma.$transaction(async (tx) => {
-          const locked = await tx.$queryRaw<{ id: string }[]>`
+        return await this.prisma.$transaction(
+          async (tx) => {
+            const locked = await tx.$queryRaw<{ id: string }[]>`
             SELECT "id" FROM "rooms" WHERE "id" = ${roomId} FOR UPDATE`;
-          if (locked.length === 0) throw new RoomNotFoundError();
-          return work(tx);
-        }, TRANSACTION_LIMITS);
+            if (locked.length === 0) throw new RoomNotFoundError();
+            return work(tx);
+          },
+          { maxWait, timeout: left - maxWait },
+        );
       } catch (error: unknown) {
-        if (attempt < MAX_ATTEMPTS && isExclusionViolation(error)) continue;
+        const timeLeft = deadline - Date.now() >= MIN_ATTEMPT_MS;
+        if (attempt < MAX_ATTEMPTS && timeLeft && isExclusionViolation(error)) continue;
         throw error;
       }
     }

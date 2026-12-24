@@ -7,7 +7,11 @@ import {
 } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
 import type { SettingsService } from "../settings/settings.service";
-import { type ReservationsRepository, SeatTakenError } from "./reservations.repository";
+import {
+  NotBookedError,
+  type ReservationsRepository,
+  SeatTakenError,
+} from "./reservations.repository";
 import { ReservationsService } from "./reservations.service";
 
 const student: JwtPayload = {
@@ -162,6 +166,16 @@ describe("ReservationsService.cancel", () => {
     });
     const e2 = await started.service.cancel(student, "r1").catch((e) => e);
     expect(e2.getResponse()).toMatchObject({ rule: "already-started" });
+  });
+
+  it("keeps a block's reason when the block cancelled the reservation while we were cancelling", async () => {
+    const { service } = build({
+      cancel: vi.fn(async () => {
+        throw new NotBookedError();
+      }),
+    });
+    const error = await service.cancel(student, "r1").catch((e) => e);
+    expect(error.getResponse()).toMatchObject({ rule: "not-booked" });
   });
 
   it("reports a missing reservation as not found", async () => {

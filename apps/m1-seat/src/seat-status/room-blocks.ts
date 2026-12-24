@@ -79,7 +79,7 @@ export function blockRejection(
 ): SeatBlockRule | null {
   if (source !== "M2_ROOM_BOOKING") return null;
   if (existing.some((b) => b.source === source && b.refId === refId)) return null;
-  const underRepair = existing.some((b) => b.source === "M3_REPAIR" && b.to > now);
+  const underRepair = existing.some((b) => b.source === "M3_REPAIR" && b.from <= now && b.to > now);
   return underRepair ? SeatBlockRule.ROOM_UNDER_REPAIR : null;
 }
 

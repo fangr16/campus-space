@@ -6,6 +6,7 @@ import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createAppModule } from "../app.module";
 import { PrismaService } from "../prisma/prisma.service";
+import { NotBookedError, ReservationsRepository } from "./reservations.repository";
 
 const options = { jwtSecret: "int-secret-0123456789", internalToken: "int-token", expiresIn: "1h" };
 const jwt = new JwtService({ secret: options.jwtSecret });
@@ -171,6 +172,20 @@ describe("DELETE /api/m1/reservations/:id", () => {
     expect(res.body.data.status).toBe("CANCELLED");
     expect(await prisma.seatStatus.count({ where: { seatId: seatA } })).toBe(0);
     await post("bob", { seatId: seatA, ...window }).expect(201);
+  });
+
+  it("keeps the reason of a block that cancelled the reservation first", async () => {
+    const created = await post("alice", { seatId: seatA, ...tomorrowWindow(2, 2) }).expect(201);
+    const repository = app.get(ReservationsRepository);
+    await prisma.reservation.update({
+      where: { id: created.body.data.id },
+      data: { status: "CANCELLED", cancelReason: "room-repair", cancelledAt: new Date() },
+    });
+    await expect(
+      repository.cancel(created.body.data.id, "user", new Date()),
+    ).rejects.toBeInstanceOf(NotBookedError);
+    const row = await prisma.reservation.findUniqueOrThrow({ where: { id: created.body.data.id } });
+    expect(row.cancelReason).toBe("room-repair");
   });
 
   it("forbids cancelling another user's reservation", async () => {
