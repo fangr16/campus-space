@@ -110,8 +110,26 @@ Stryker 报告留在各包的 `reports/mutation/`，不纳入版本管理。
 | contracts | 69 / 20 / 0 | 77.53% | 新增 `notifications.ts` 为 100%；新增的模板、去重、字段和长度约束变异均被契约测试杀死，存活仍为既有的 M1 时间窗口文案。 |
 | platform | 65 / 1 / 1 | 97.01%（覆盖 98.48%） | 新增 `notification-templates.ts` 与 `notifications.service.ts` 均为 100%；剩余存活和未覆盖来自既有 `auth.service.ts` 的默认期限与配置分支。 |
 
-## 2026-12-23 · M2（TASK-021～024 完成后）
-- 总分 74.78%（258 killed / 65 survived / 22 no cov，0 errors）
-- booking-status.ts 100%；booking-validation.ts 85.71%
-- 存活集中在：bookings.service.ts（27，异常映射分支）、http-seat-blocker.ts / http-room-lookup.ts（13，fetch 异常路径）、expiry.service.ts（8，定时器边界）
-- 处置：状态机与校验核心已达高击杀率；service 异常分支与适配器异常路径的补强列入后续迭代（不阻塞本次交付）
+## 2026-12-23 · M2（TASK-021～024 交付）
+
+### Stryker（Vitest 4.1，`apps/m2-room`）
+
+| 包 | 变异体 | 杀死 | 存活 | 得分 | 存活变异体说明 |
+|---|---|---|---|---|---|
+| `apps/m2-room` | 345 | 258 | 65（+22 无覆盖） | **74.78%** | `booking-status.ts` 100%、`booking-validation.ts` 85.71%；存活集中在 `bookings.service.ts`（27，异常映射分支）、`http-seat-blocker.ts` / `http-room-lookup.ts`（13，fetch 异常路径）、`expiry.service.ts`（8，定时器边界）。核心状态机与校验逻辑已达高击杀率，异常分支补强列入后续迭代。 |
+
+命令：`pnpm --filter @campus/m2-room mutation`，HTML 报告在 `apps/m2-room/reports/mutation/index.html`（不入库）。
+
+### 人工破坏实验
+
+| # | 破坏 | 预期 | 结果 | 证据 |
+|---|---|---|---|---|
+| 1 | `booking-validation.ts` 容量判断 `>` 改为 `<=` | 容量校验测试失败 | 失败（AC-06 超容量用例） | 单元测试输出（TASK-021） |
+| 2 | `bookings.service.ts` 审批中间级推进改为不推进 | AC-01（中间级保持 PENDING、currentLevel+1）失败 | 失败 | 单元测试输出（TASK-022） |
+| 3 | 过期条件 `<=` 改为 `<` | "等于截止时间也过期"用例失败 | 失败 | 单元测试输出（TASK-023） |
+| 4 | `seat-blocker.ts` block 触发条件放宽为任意 PENDING 变更 | "中间级不调用 block"用例失败 | 失败 | 单元测试输出（TASK-024） |
+
+### 结论与待办
+
+- M2 的审批状态机与输入校验已被测试充分覆盖；service 异常映射与 HTTP 适配器异常路径的存活变异体列入下一轮补强（不阻塞交付）。
+- REQ-X-02 端到端联调待 TASK-015（M1 block/release）完成后补演示脚本，见 `docs/requirements/not-done.md`。
