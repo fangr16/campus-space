@@ -8,6 +8,8 @@ async function login(page: Page): Promise<string> {
   await page.getByLabel("用户名").fill(STUDENT.username);
   await page.getByLabel("密码").fill(STUDENT.password);
   await page.getByRole("button", { name: /进\s*入/ }).click();
+  // Everyone lands on the workbench (REQ-M1-14); a student goes on to find a seat from there.
+  await page.getByRole("link", { name: "去找座位" }).click();
   await expect(page).toHaveURL(/\/m1\/rooms/);
   const session = await page.evaluate(() => localStorage.getItem("campus-space.session"));
   return (JSON.parse(session ?? "{}") as { accessToken?: string }).accessToken ?? "";
@@ -73,5 +75,30 @@ test.describe("phone layout (REQ-M1-11)", () => {
     await page.locator(".ant-popconfirm").getByRole("button", { name: "取消预约" }).click();
     await expect(list.locator('[data-seat-code="05"]')).toHaveAttribute("data-state", "FREE");
     await cancelAllMine(page, token);
+  });
+
+  test("the M1 sidebar folds into a menu button that slides it in and closes on the next page (REQ-M1-14)", async ({
+    page,
+  }) => {
+    await login(page);
+    // The sidebar itself is hidden at this width; the menu button stands in for it.
+    await expect(page.getByRole("navigation", { name: "自习座位导航", exact: true })).toBeHidden();
+    const menu = page.getByRole("button", { name: "菜单" });
+    await expect(menu).toBeInViewport();
+    await menu.click();
+    const drawer = page.getByRole("navigation", { name: "自习座位导航（菜单）" });
+    await expect(drawer.getByRole("link", { name: "找座位" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await drawer.getByRole("link", { name: "我的预约" }).click();
+    await expect(page).toHaveURL(/\/m1\/reservations$/);
+    await expect(drawer).toBeHidden();
+    await expect(menu).toHaveAttribute("aria-expanded", "false");
+
+    // Tapping the page already shown also closes the menu.
+    await menu.click();
+    await drawer.getByRole("link", { name: "我的预约" }).click();
+    await expect(drawer).toBeHidden();
   });
 });

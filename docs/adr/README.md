@@ -62,5 +62,6 @@ Related: REQ-xx / TASK-xx / 其他 ADR
 | ADR-0026 | [角色和权限由公共层保存，M1 每次管理操作都问公共层，改了立刻生效](implemented/2026-12-24-roles-and-permissions.md) | implemented |
 | ADR-0027 | [运营统计在数据库里分组计数，签到率只算结果已知的预约，只给汇总不给个人](implemented/2026-12-24-operations-stats.md) | implemented |
 | ADR-0028 | [上线前加固：自习室按页、预约记录往前翻、页面出错兜底、按实测记录加载速度](implemented/2026-12-24-paging-and-hardening.md) | implemented |
+| ADR-0029 | [登录后先进按角色的工作台，M1 页面用侧边栏切换](implemented/2026-12-24-workbench-and-m1-sidebar.md) | implemented |
 
 > ADR-0002 到 0006 是组长在搭建 base repo 时做的启动决策，已随仓库落地，因此直接记为 implemented。任何组员可以提出新的 ADR 取代它们。

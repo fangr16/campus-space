@@ -25,7 +25,7 @@ async function login(page: Page, username: string): Promise<string> {
   await page.getByLabel("用户名").fill(username);
   await page.getByLabel("密码").fill(PASSWORD);
   await page.getByRole("button", { name: /进\s*入/ }).click();
-  await expect(page).toHaveURL(/\/m1\/rooms/);
+  await expect(page.locator(".wb-head__title")).toBeVisible();
   const session = await page.evaluate(() => localStorage.getItem("campus-space.session"));
   return (JSON.parse(session ?? "{}") as { accessToken?: string }).accessToken ?? "";
 }
@@ -75,14 +75,19 @@ async function freshRoom(page: Page, token: string): Promise<Detail> {
 test.describe("M1 management (TASK-014)", () => {
   test("students see neither the way in nor the pages", async ({ page }) => {
     await login(page, "student");
-    await expect(page.getByRole("link", { name: "管理", exact: true })).toHaveCount(0);
+    // The workbench and the M1 sidebar offer a student no management page.
+    await expect(page.locator('[data-card="rooms"]')).toHaveCount(0);
+    await page.getByRole("link", { name: "去找座位" }).click();
+    const side = page.getByRole("navigation", { name: "自习座位导航" });
+    await expect(side.getByRole("link", { name: "找座位" })).toBeVisible();
+    await expect(side.getByRole("link", { name: "自习室", exact: true })).toHaveCount(0);
     await page.goto("/m1/admin/rooms");
     await expect(page.getByRole("alert")).toContainText('你没有"管理自习室"的权限');
   });
 
   test("a room code already in use is refused in plain words", async ({ page }) => {
     await login(page, "manager");
-    await page.getByRole("link", { name: "管理", exact: true }).click();
+    await page.getByRole("link", { name: "管理自习室" }).click();
     await page.getByRole("button", { name: "新建自习室" }).click();
     const form = page.getByTestId("room-form");
     await form.getByLabel("编号").fill("LIB-301");
@@ -221,8 +226,7 @@ test.describe("M1 management (TASK-014)", () => {
     page,
   }) => {
     const token = await login(page, "admin");
-    await page.getByRole("link", { name: "管理", exact: true }).click();
-    await page.locator(".admin-nav").getByRole("link", { name: "运营统计" }).click();
+    await page.locator('[data-card="stats"]').getByRole("link", { name: "运营统计" }).click();
     await expect(page.getByRole("heading", { name: "运营统计" })).toBeVisible();
     await page.getByRole("button", { name: "近 30 天" }).click();
     await expect(page.getByRole("button", { name: "近 30 天" })).toHaveAttribute(

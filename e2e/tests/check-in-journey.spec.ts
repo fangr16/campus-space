@@ -190,7 +190,7 @@ test("a student checks in with the code on the classroom screen, and the statist
     await page.getByLabel("用户名").fill("student");
     await page.getByLabel("密码").fill(PASSWORD);
     await page.getByRole("button", { name: /进\s*入/ }).click();
-    await expect(page).toHaveURL(/\/m1\/rooms/);
+    await expect(page.locator(".wb-head__title")).toBeVisible();
     await page.goto(`/m1/check-in/${roomId}/${code}`);
     await expect(page.getByRole("region", { name: "要签到的预约" })).toContainText(
       `${shanghaiClock(slot.from)}`,

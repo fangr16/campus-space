@@ -7,7 +7,15 @@
   background: oklch(96.6% 0.012 165);
 }
 
-.m1 {
+/* With the M1 sidebar (TASK-085) the shell's column widens so pages keep their room. */
+.shell__main:has(.m1-layout) {
+  width: min(1320px, 100% - var(--space-8));
+}
+
+/* The palette is shared by pages, the sidebar layout and its phone drawer (a portal). */
+.m1,
+.m1-layout,
+.m1-drawer {
   --m1-surface: oklch(100% 0 0);
   --m1-sunken: oklch(97.6% 0.008 165);
   --m1-ink: oklch(30% 0.035 170);
@@ -26,7 +34,9 @@
   --m1-radius: 16px;
   --m1-radius-sm: 12px;
   --m1-shadow: 0 1px 1px oklch(30% 0.035 170 / 0.04), 0 14px 34px -26px oklch(30% 0.035 170 / 0.55);
+}
 
+.m1 {
   color: var(--m1-ink);
   display: grid;
   gap: var(--space-4);

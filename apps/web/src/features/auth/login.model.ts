@@ -1,5 +1,5 @@
-/** Where a visitor lands after logging in when nothing better is known. */
-export const DEFAULT_AFTER_LOGIN = "/m1/rooms";
+/** Where a visitor lands after logging in when nothing better is known: the workbench (REQ-M1-14). */
+export const DEFAULT_AFTER_LOGIN = "/";
 
 /** One slash, then plain path characters only: no `//`, backslash, `%`, `:` or control chars. */
 const IN_SITE_PATH = /^\/(?!\/)[A-Za-z0-9/_\-.~]*$/;

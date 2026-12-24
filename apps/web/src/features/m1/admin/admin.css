@@ -4,43 +4,6 @@
  * Floor-plan geometry reuses the students' seat-map classes; only editing states live here.
  */
 
-/* ---- sections of the management area ---- */
-.m1 .admin-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  justify-self: start;
-  padding: 4px;
-  border-radius: 999px;
-  background: oklch(92.5% 0.008 165);
-}
-
-.m1 .admin-nav a {
-  min-height: 36px;
-  display: inline-flex;
-  align-items: center;
-  padding: 0 var(--space-4);
-  border-radius: 999px;
-  color: var(--m1-ink);
-  font-weight: 600;
-  text-decoration: none;
-  transition: background-color var(--duration-fast) var(--ease-out);
-}
-
-.m1 .admin-nav a:hover {
-  background: oklch(88% 0.015 165);
-}
-
-.m1 .admin-nav a.active {
-  background: var(--m1-ink);
-  color: var(--m1-surface);
-}
-
-.m1 .admin-nav a:focus-visible {
-  outline: 2px solid var(--m1-green);
-  outline-offset: 2px;
-}
-
 .admin-head-actions {
   display: flex;
   flex-wrap: wrap;

@@ -8,6 +8,8 @@ async function login(page: Page): Promise<string> {
   await page.getByLabel("用户名").fill(STUDENT.username);
   await page.getByLabel("密码").fill(STUDENT.password);
   await page.getByRole("button", { name: /进\s*入/ }).click();
+  // Everyone lands on the workbench (REQ-M1-14); a student goes on to find a seat from there.
+  await page.getByRole("link", { name: "去找座位" }).click();
   await expect(page).toHaveURL(/\/m1\/rooms/);
   const session = await page.evaluate(() => localStorage.getItem("campus-space.session"));
   return (JSON.parse(session ?? "{}") as { accessToken?: string }).accessToken ?? "";

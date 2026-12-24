@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
  * Ant Design controls inside M1 take the same palette through a nested theme; antd needs hex
  * colours, which mirror the oklch tokens in m1.css.
  */
-const M1_THEME: ThemeConfig = {
+export const M1_THEME: ThemeConfig = {
   token: {
     // White on this green is 4.8:1 (WCAG AA); the lighter design green was 4.0:1.
     colorPrimary: "#2a8068",

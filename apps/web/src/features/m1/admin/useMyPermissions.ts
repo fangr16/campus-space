@@ -17,6 +17,8 @@ export function useMyPermissions() {
     queryFn: fetchMyPermissions,
     enabled: signedIn,
     staleTime: 15_000,
+    // The app turns this off by default; a role given meanwhile must show up when they return.
+    refetchOnWindowFocus: true,
     retry: false,
   });
   const permissions = query.data?.permissions ?? [];

@@ -12,7 +12,7 @@ async function login(page: Page, username: string, password: string): Promise<vo
   await page.getByLabel("用户名").fill(username);
   await page.getByLabel("密码").fill(password);
   await page.getByRole("button", { name: ENTER_BUTTON }).click();
-  await expect(page).toHaveURL(/\/m1\/rooms/);
+  await expect(page.locator(".wb-head__title")).toBeVisible();
 }
 
 test("student reads one own notification and another account cannot see it", async ({

@@ -9,6 +9,7 @@ import {
   type RoomInput,
 } from "@campus/contracts";
 import { ApiClientError } from "../../../lib/api-client";
+import type { NavIcon } from "../m1-nav.model";
 import { describeError } from "../reservation.model";
 
 /* Pure helpers of the management pages (TASK-014). */
@@ -18,16 +19,55 @@ export interface AdminSection {
   label: string;
   /** What the caller must hold right now to use the section (TASK-040). */
   need: Permission;
+  /** Where the section sits in the M1 sidebar (TASK-085). */
+  group: "manage" | "system";
+  icon: NavIcon;
 }
 
 /** The management sections in menu order, each behind its permission. */
 export const ADMIN_SECTIONS: readonly AdminSection[] = [
-  { to: "/m1/admin/rooms", label: "自习室", need: Permission.M1_ROOM_MANAGE },
-  { to: "/m1/admin/violations", label: "违约记录", need: Permission.M1_VIOLATION_VOID },
-  { to: "/m1/admin/stats", label: "运营统计", need: Permission.M1_STATS_READ },
-  { to: "/m1/admin/settings", label: "预约规则", need: Permission.M1_RULES_MANAGE },
-  { to: "/m1/admin/roles", label: "角色和权限", need: Permission.ROLE_MANAGE },
-  { to: "/m1/admin/users", label: "用户", need: Permission.ROLE_MANAGE },
+  {
+    to: "/m1/admin/rooms",
+    label: "自习室",
+    need: Permission.M1_ROOM_MANAGE,
+    group: "manage",
+    icon: "room",
+  },
+  {
+    to: "/m1/admin/violations",
+    label: "违约记录",
+    need: Permission.M1_VIOLATION_VOID,
+    group: "manage",
+    icon: "warning",
+  },
+  {
+    to: "/m1/admin/stats",
+    label: "运营统计",
+    need: Permission.M1_STATS_READ,
+    group: "manage",
+    icon: "chart",
+  },
+  {
+    to: "/m1/admin/settings",
+    label: "预约规则",
+    need: Permission.M1_RULES_MANAGE,
+    group: "manage",
+    icon: "rules",
+  },
+  {
+    to: "/m1/admin/roles",
+    label: "角色和权限",
+    need: Permission.ROLE_MANAGE,
+    group: "system",
+    icon: "roles",
+  },
+  {
+    to: "/m1/admin/users",
+    label: "用户",
+    need: Permission.ROLE_MANAGE,
+    group: "system",
+    icon: "users",
+  },
 ];
 
 export function sectionsFor(permissions: readonly string[]): AdminSection[] {

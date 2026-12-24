@@ -9,6 +9,8 @@ describe("returnPathFrom", () => {
   });
 
   it("falls back to the room list without a usable path", () => {
+    // Everyone lands on the workbench unless a link brought them to a page (REQ-M1-14).
+    expect(DEFAULT_AFTER_LOGIN).toBe("/");
     expect(returnPathFrom(undefined)).toBe(DEFAULT_AFTER_LOGIN);
     expect(returnPathFrom({})).toBe(DEFAULT_AFTER_LOGIN);
     expect(returnPathFrom({ from: 42 })).toBe(DEFAULT_AFTER_LOGIN);

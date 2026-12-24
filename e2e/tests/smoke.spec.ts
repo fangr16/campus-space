@@ -25,6 +25,10 @@ test.describe("campus-space smoke", () => {
   }) => {
     await login(page, STUDENT.username, STUDENT.password);
 
+    // The workbench comes first (REQ-M1-14); finding a seat is one click from it.
+    await expect(page.locator(".wb-head__title")).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe("/");
+    await page.getByRole("link", { name: "去找座位" }).click();
     await expect(page).toHaveURL(/\/m1\/rooms/);
     await expect(page.getByRole("heading", { level: 1, name: "自习室" })).toBeVisible();
     const lib = page.locator('[data-room-code="LIB-301"]');
@@ -96,12 +100,15 @@ test.describe("campus-space smoke", () => {
       Intl.DateTimeFormat = Broken;
     });
     await login(page, STUDENT.username, STUDENT.password);
-    await expect(page.getByRole("heading", { level: 1, name: "自习室" })).toBeVisible();
+    await expect(page.locator(".wb-head__title")).toBeVisible();
     await expect(page.getByRole("heading", { name: "页面出错了" })).toHaveCount(0);
 
     // Moving to another page inside the app, so only that page's drawing fails.
     await page.evaluate(() => sessionStorage.setItem("e2e-crash", "1"));
-    await page.locator(".m1-head__crumb").getByRole("link", { name: "我的预约" }).click();
+    await page
+      .locator('[data-card="nextReservation"]')
+      .getByRole("link", { name: "我的预约" })
+      .click();
     await expect(page.getByRole("heading", { level: 1, name: "页面出错了" })).toBeVisible();
     await expect(page.getByRole("link", { name: "回到首页" })).toBeVisible();
 
