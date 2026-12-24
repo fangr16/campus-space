@@ -130,4 +130,5 @@ adr: [ADR-0010]
 | 做什么 | 命令 |
 |---|---|
 | 重新生成总表 | `pnpm req:index` |
+| 生成需求看板（网页，生成后双击 `reports/requirements-board.html` 打开，不提交） | `pnpm req:board` |
 | 检查需求文件 | `pnpm verify:docs` |

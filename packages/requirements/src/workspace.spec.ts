@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DERIVED_DATA, ORIGINAL_DATA, requirementMarkdown } from "./requirement.fixture";
-import { findRoot, runCheck, writeIndexes } from "./workspace";
+import { BOARD_FILE, findRoot, runCheck, writeBoard, writeIndexes } from "./workspace";
 
 let root: string;
 
@@ -39,6 +39,27 @@ function migrateM1(): void {
   write("docs/requirements/m1/REQ-M1-04.md", requirementMarkdown(ORIGINAL_DATA));
   write("docs/requirements/m1/REQ-M1-11.md", requirementMarkdown(DERIVED_DATA));
 }
+
+describe("writeBoard (TASK-086)", () => {
+  it("writes one page with migrated files and legacy tables, stamped in Beijing time", () => {
+    migrateM1();
+
+    expect(writeBoard(root, new Date("2026-12-24T12:05:00Z"))).toBe(BOARD_FILE);
+    const page = readFileSync(join(root, BOARD_FILE), "utf8");
+    expect(BOARD_FILE).toBe("reports/requirements-board.html");
+    expect(page).toContain('"id":"REQ-M1-04"');
+    expect(page).toContain('"id":"REQ-M1-11"');
+    expect(page).toContain('"id":"REQ-M2-01"');
+    expect(page).toContain('"generatedAt":"2026-12-24 20:05"');
+    expect(page).toContain('"id":"TASK-019"');
+  });
+
+  it("also works before any module has migrated", () => {
+    writeBoard(root);
+    const page = readFileSync(join(root, BOARD_FILE), "utf8");
+    expect(page).toContain('"id":"REQ-M1-04","module":"m1","kind":"table"');
+  });
+});
 
 describe("runCheck", () => {
   it("leaves a repository with only legacy tables untouched", () => {

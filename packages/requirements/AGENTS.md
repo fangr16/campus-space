@@ -10,8 +10,11 @@ documentation gate and generator. Format and statuses: `docs/requirements/README
 - `parse.ts` front matter and `##` section splitting (handles CRLF checkouts).
 - `validate.ts` single-file rules (`checkDocument`) and cross-file rules (`checkSet`).
 - `index-table.ts` the generated overview; output must not depend on file read order.
-- `workspace.ts` filesystem loading, `MODULES` registry, `runCheck`, `writeIndexes`.
-- `main.ts` CLI: `check` (wired into `pnpm verify:docs`) and `index` (`pnpm req:index`).
+- `board.ts` and `board-page.ts` the requirement board (ADR-0030): data, then one HTML file
+  with no outside script. The page script sets text only; never build markup from data.
+- `workspace.ts` filesystem loading, `MODULES` registry, `runCheck`, `writeIndexes`, `writeBoard`.
+- `main.ts` CLI: `check` (wired into `pnpm verify:docs`), `index` (`pnpm req:index`) and
+  `board` (`pnpm req:board`, writes git-ignored `reports/requirements-board.html`).
 
 ## Rules
 

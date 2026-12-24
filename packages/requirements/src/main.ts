@@ -1,8 +1,9 @@
-import { findRoot, runCheck, writeIndexes } from "./workspace";
+import { findRoot, runCheck, writeBoard, writeIndexes } from "./workspace";
 
 /**
  * Command line entry. `check` is the documentation gate wired into `pnpm verify:docs`;
- * `index` rewrites the generated overview files. Exit codes: 0 ok, 1 problems, 2 usage.
+ * `index` rewrites the generated overview files; `board` writes the requirement board page.
+ * Exit codes: 0 ok, 1 problems, 2 usage.
  */
 function main(command: string | undefined): number {
   const root = findRoot();
@@ -22,7 +23,11 @@ function main(command: string | undefined): number {
     for (const path of writeIndexes(root)) console.info(`wrote ${path}`);
     return 0;
   }
-  console.error("usage: tsx src/main.ts <check|index>");
+  if (command === "board") {
+    console.info(`wrote ${writeBoard(root)}, open it in a browser`);
+    return 0;
+  }
+  console.error("usage: tsx src/main.ts <check|index|board>");
   return 2;
 }
 

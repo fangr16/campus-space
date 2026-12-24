@@ -18,6 +18,7 @@
     "verify": "pnpm lint && pnpm typecheck && pnpm verify:docs",
     "verify:docs": "node scripts/verify-docs.mjs",
     "req:index": "pnpm --filter @campus/requirements run index",
+    "req:board": "pnpm --filter @campus/requirements run board",
     "test": "turbo run test",
     "test:integration": "turbo run test:integration",
     "mutation": "turbo run mutation",

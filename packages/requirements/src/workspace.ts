@@ -1,5 +1,7 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { buildBoard } from "./board";
+import { renderBoardPage } from "./board-page";
 import { renderIndex } from "./index-table";
 import {
   type CheckContext,
@@ -76,6 +78,46 @@ export function writeIndexes(root: string): string[] {
     writeFileSync(join(root, module.indexPath), render(module));
     return module.indexPath;
   });
+}
+
+/** Where `pnpm req:board` writes; reports/ is git-ignored, the page is never committed. */
+export const BOARD_FILE = "reports/requirements-board.html";
+
+/**
+ * Writes the requirement board (TASK-086) from the files, the legacy tables of modules that
+ * have not migrated and the task table, and returns its repository-relative path.
+ */
+export function writeBoard(root: string, now: Date = new Date()): string {
+  const workspace = loadWorkspace(root);
+  const board = buildBoard({
+    generatedAt: beijingTime(now),
+    tasks: readText(root, TASKS_FILE) ?? "",
+    modules: Object.entries(MODULES).map(([key, config]) => {
+      const migrated = workspace.modules.find((module) => module.dir === key);
+      return migrated
+        ? { key, title: config.title, requirements: migrated.requirements }
+        : {
+            key,
+            title: config.title,
+            table: readText(root, `${REQUIREMENTS_DIR}/${config.index}`) ?? "",
+          };
+    }),
+  });
+  mkdirSync(join(root, dirname(BOARD_FILE)), { recursive: true });
+  writeFileSync(join(root, BOARD_FILE), renderBoardPage(board));
+  return BOARD_FILE;
+}
+
+/** "2026-12-24 20:05" in Beijing time, whatever the machine's zone. */
+function beijingTime(now: Date): string {
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(now);
 }
 
 function render(module: MigratedModule): string {
