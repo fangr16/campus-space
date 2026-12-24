@@ -1,13 +1,13 @@
-import { SettingKey } from "@campus/contracts";
+import { Permission, SettingKey } from "@campus/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App as AntApp, Button, Form, InputNumber, Segmented } from "antd";
-import { useSession } from "../../../lib/app-context";
 import { fetchSettings } from "../api";
 import { LoadError } from "../LoadError";
 import { AdminFrame } from "./AdminFrame";
-import { canEditRules, describeAdminError } from "./admin.model";
+import { describeAdminError } from "./admin.model";
 import { updateSetting } from "./admin-api";
 import { changedRules, RULE_FIELDS, type RuleValues, ruleValues } from "./rules.model";
+import { useMyPermissions } from "./useMyPermissions";
 
 /**
  * Booking rules for system administrators (REQ-M1-04, 组长 2026-12-23). New values apply to new
@@ -17,7 +17,7 @@ import { changedRules, RULE_FIELDS, type RuleValues, ruleValues } from "./rules.
 export function AdminRulesPage() {
   const queryClient = useQueryClient();
   const { message } = AntApp.useApp();
-  const allowed = canEditRules(useSession()?.user.roles ?? []);
+  const allowed = useMyPermissions().has(Permission.M1_RULES_MANAGE);
   const settings = useQuery({
     queryKey: ["m1", "settings"],
     queryFn: fetchSettings,
@@ -43,7 +43,7 @@ export function AdminRulesPage() {
     <AdminFrame
       title="预约规则"
       lede="全校的自习室都按这些规则约座。改了以后，已经约好的预约不受影响。"
-      adminOnly
+      need={Permission.M1_RULES_MANAGE}
     >
       {settings.isPending && allowed ? <p className="state">正在加载规则…</p> : null}
       {settings.isError ? (

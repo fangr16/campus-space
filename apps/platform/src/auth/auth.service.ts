@@ -44,8 +44,8 @@ export class AuthService {
 }
 
 /**
- * Maps a stored user to token claims. Throws when the stored roles contain a code that
- * contracts does not know, which means seed data and contracts drifted apart.
+ * Maps a stored user to token claims, roles administrators created included (TASK-040). Throws
+ * when a stored role code is malformed, which means the data was written around the API.
  */
 export function toJwtPayload(user: UserRecord): JwtPayload {
   return JwtPayloadSchema.parse({

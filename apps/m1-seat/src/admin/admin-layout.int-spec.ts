@@ -4,6 +4,7 @@ import {
   INTERNAL_TOKEN_HEADER,
   type JwtPayload,
   NotificationTemplate,
+  Permission,
   Role,
   SCREEN_KEY_HEADER,
 } from "@campus/contracts";
@@ -12,7 +13,9 @@ import { JwtService } from "@nestjs/jwt";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { StaticPermissions } from "../../test/permissions";
 import { createAppModule } from "../app.module";
+import { PERMISSIONS } from "../permissions/permission-client";
 import { PrismaService } from "../prisma/prisma.service";
 
 const options = { jwtSecret: "int-secret-0123456789", internalToken: "int-token", expiresIn: "1h" };
@@ -29,6 +32,7 @@ const token = (sub: string, roles: Role[]) =>
 const MANAGER = token("lay-manager", [Role.ROOM_MANAGER]);
 const STUDENT = token("lay-student", [Role.STUDENT]);
 const PREFIX = "LAY-";
+const permissions = new StaticPermissions({ "lay-manager": [Permission.M1_ROOM_MANAGE] });
 const DAY = 24 * 3_600_000;
 
 let app: INestApplication;
@@ -80,7 +84,10 @@ const seatsOf = (detail: AdminRoomDetail) =>
 beforeAll(async () => {
   const moduleRef = await Test.createTestingModule({
     imports: [createAppModule(options)],
-  }).compile();
+  })
+    .overrideProvider(PERMISSIONS)
+    .useValue(permissions)
+    .compile();
   app = moduleRef.createNestApplication();
   app.setGlobalPrefix("api/m1");
   await app.init();

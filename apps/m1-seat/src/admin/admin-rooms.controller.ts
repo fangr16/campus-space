@@ -1,4 +1,3 @@
-import { Roles } from "@campus/auth";
 import {
   type AdminRoom,
   type AdminRoomChange,
@@ -6,7 +5,7 @@ import {
   type HoursImpact,
   type HoursImpactQuery,
   HoursImpactQuerySchema,
-  Role,
+  Permission,
   type RoomInput,
   RoomInputSchema,
   type RoomLayoutRequest,
@@ -19,11 +18,12 @@ import {
 } from "@campus/contracts";
 import { ZodValidationPipe } from "@campus/nest-common";
 import { Body, Controller, Get, Header, HttpCode, Param, Post, Put, Query } from "@nestjs/common";
+import { RequirePermission } from "../permissions/permission.guard";
 import { AdminRoomsService } from "./admin-rooms.service";
 
-/** Room management (TASK-014), for room managers and administrators only. */
+/** Room management (TASK-014), for whoever holds "管理自习室" right now (TASK-040). */
 @Controller("admin/rooms")
-@Roles(Role.ROOM_MANAGER, Role.ADMIN)
+@RequirePermission(Permission.M1_ROOM_MANAGE)
 export class AdminRoomsController {
   constructor(private readonly rooms: AdminRoomsService) {}
 

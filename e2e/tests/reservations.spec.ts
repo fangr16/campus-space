@@ -13,14 +13,17 @@ async function login(page: Page): Promise<string> {
   return (JSON.parse(session ?? "{}") as { accessToken?: string }).accessToken ?? "";
 }
 
-/** Leaves no BOOKED reservation behind so the run is repeatable (seat and user overlap rules). */
+/**
+ * Leaves no BOOKED reservation behind so the run is repeatable (seat and user overlap rules).
+ * One under way can still be cancelled until its check-in closes; later ones are refused and stay.
+ */
 async function cancelAllMine(page: Page, token: string): Promise<void> {
   const list = await page.request.get(`${API}/api/m1/reservations/me`, {
     headers: { authorization: `Bearer ${token}` },
   });
-  const body = (await list.json()) as { data: Array<{ id: string; status: string; from: string }> };
+  const body = (await list.json()) as { data: Array<{ id: string; status: string; to: string }> };
   for (const r of body.data) {
-    if (r.status === "BOOKED" && new Date(r.from) > new Date()) {
+    if (r.status === "BOOKED" && new Date(r.to) > new Date()) {
       await page.request.delete(`${API}/api/m1/reservations/${r.id}`, {
         headers: { authorization: `Bearer ${token}` },
       });
@@ -146,6 +149,17 @@ test.describe("search and history (REQ-M1-07)", () => {
     const pastId = ((await created.json()) as { data: { id: string } }).data.id;
     await page.request.delete(`${API}/api/m1/reservations/${pastId}`, auth(token));
 
+    // A booking under way that a previous run could no longer cancel must not count as this one.
+    const bookedNow = async () => {
+      const mine = await page.request.get(`${API}/api/m1/reservations/me`, auth(token));
+      return (
+        (await mine.json()) as {
+          data: Array<{ id: string; seatId: string; status: string; from: string; to: string }>;
+        }
+      ).data.filter((r) => r.status === "BOOKED" && r.seatId === seatId);
+    };
+    const before = new Set((await bookedNow()).map((r) => r.id));
+
     await page.goto("/m1/reservations");
     await page.locator(".reservations-history summary").click();
     await page.getByTestId(`rebook-${pastId}`).click();
@@ -169,13 +183,8 @@ test.describe("search and history (REQ-M1-07)", () => {
     await expect(page.locator(".ant-message")).toContainText("12 号座已预约");
     await expect(page.getByTestId("rebook-note")).toBeHidden();
 
-    const mine = await page.request.get(`${API}/api/m1/reservations/me`, auth(token));
-    const booked = (
-      (await mine.json()) as {
-        data: Array<{ seatId: string; status: string; from: string; to: string }>;
-      }
-    ).data.filter((r) => r.status === "BOOKED" && r.seatId === seatId);
-    expect(booked).toEqual([expect.objectContaining({ from: slot.from, to: slot.to })]);
+    const added = (await bookedNow()).filter((r) => !before.has(r.id));
+    expect(added).toEqual([expect.objectContaining({ from: slot.from, to: slot.to })]);
     await cancelAllMine(page, token);
   });
 

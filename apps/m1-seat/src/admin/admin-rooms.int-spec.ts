@@ -4,14 +4,17 @@ import {
   AdminRule,
   type JwtPayload,
   NotificationTemplate,
+  Permission,
   Role,
 } from "@campus/contracts";
 import type { INestApplication } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { StaticPermissions } from "../../test/permissions";
 import { createAppModule } from "../app.module";
+import { PERMISSIONS, PermissionsUnavailableError } from "../permissions/permission-client";
 import { PrismaService } from "../prisma/prisma.service";
 
 const options = { jwtSecret: "int-secret-0123456789", internalToken: "int-token", expiresIn: "1h" };
@@ -31,6 +34,11 @@ const STUDENT = token("adm-student", [Role.STUDENT]);
 const OPS = token("adm-ops", [Role.OPS_MANAGER]);
 const MINUTE = 60_000;
 const PREFIX = "ADM-";
+const permissions = new StaticPermissions({
+  "adm-manager": [Permission.M1_ROOM_MANAGE, Permission.M1_VIOLATION_VOID],
+  "adm-admin": Object.values(Permission),
+  "adm-ops": [Permission.M1_STATS_READ],
+});
 
 let app: INestApplication;
 let prisma: PrismaService;
@@ -92,7 +100,10 @@ const send = (method: "put" | "post", path: string, body: object, as = MANAGER) 
 beforeAll(async () => {
   const moduleRef = await Test.createTestingModule({
     imports: [createAppModule(options)],
-  }).compile();
+  })
+    .overrideProvider(PERMISSIONS)
+    .useValue(permissions)
+    .compile();
   app = moduleRef.createNestApplication();
   app.setGlobalPrefix("api/m1");
   await app.init();
@@ -107,6 +118,41 @@ afterAll(async () => {
 });
 
 describe("admin rooms (TASK-014, REQ-M1-02)", () => {
+  it("follows a permission given or taken away at once, without a new token", async () => {
+    const server = app.getHttpServer();
+    const rooms = () =>
+      request(server).get("/api/m1/admin/rooms").set("Authorization", `Bearer ${STUDENT}`);
+    await rooms().expect(403);
+    permissions.grant("adm-student", [Permission.M1_ROOM_MANAGE]);
+    await rooms().expect(200);
+    const mine = await request(server)
+      .get("/api/m1/me/permissions")
+      .set("Authorization", `Bearer ${STUDENT}`)
+      .expect(200);
+    expect(mine.body.data).toEqual({ permissions: [Permission.M1_ROOM_MANAGE] });
+    permissions.grant("adm-student", []);
+    await rooms().expect(403);
+  });
+
+  it("refuses management with 503 while platform cannot say who may do what", async () => {
+    const spy = vi
+      .spyOn(permissions, "permissionsOf")
+      .mockRejectedValue(new PermissionsUnavailableError("down"));
+    try {
+      const res = await request(app.getHttpServer())
+        .get("/api/m1/admin/rooms")
+        .set("Authorization", `Bearer ${MANAGER}`)
+        .expect(503);
+      expect(res.body.error.details.rule).toBe("permissions-unavailable");
+      await request(app.getHttpServer())
+        .get("/api/m1/rooms")
+        .set("Authorization", `Bearer ${STUDENT}`)
+        .expect(200);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("lets room managers and administrators in and keeps everyone else out", async () => {
     const server = app.getHttpServer();
     for (const caller of [STUDENT, OPS]) {

@@ -26,12 +26,15 @@ describe("JwtPayloadSchema", () => {
     expect(JwtPayloadSchema.parse(valid).departmentId).toBeNull();
   });
 
-  it("requires at least one role", () => {
-    expect(JwtPayloadSchema.safeParse({ ...valid, roles: [] }).success).toBe(false);
+  it("lets a user without any role sign in as an ordinary user", () => {
+    expect(JwtPayloadSchema.safeParse({ ...valid, roles: [] }).success).toBe(true);
   });
 
-  it("rejects an unknown role inside an otherwise valid token", () => {
-    expect(JwtPayloadSchema.safeParse({ ...valid, roles: ["root"] }).success).toBe(false);
+  it("carries roles administrators created, but no malformed role code", () => {
+    expect(JwtPayloadSchema.safeParse({ ...valid, roles: ["librarian"] }).success).toBe(true);
+    expect(JwtPayloadSchema.safeParse({ ...valid, roles: ["Root"] }).success).toBe(false);
+    expect(JwtPayloadSchema.safeParse({ ...valid, roles: ["a"] }).success).toBe(false);
+    expect(JwtPayloadSchema.safeParse({ ...valid, roles: ["lib-rarian"] }).success).toBe(false);
   });
 });
 

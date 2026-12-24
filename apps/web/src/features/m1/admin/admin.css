@@ -534,3 +534,126 @@
   color: var(--m1-blocked-ink);
   font-weight: 600;
 }
+
+/* ---- roles and users (TASK-040) ---- */
+.role-list,
+.user-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.role-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+}
+
+.role-card {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+
+.role-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.role-card__name {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.role-card__code {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: var(--text-sm);
+  color: var(--m1-soft);
+}
+
+.role-card__count {
+  margin-left: auto;
+  color: var(--m1-soft);
+  font-size: var(--text-sm);
+}
+
+.role-card__about {
+  margin: 0;
+  color: var(--m1-soft);
+  font-size: var(--text-sm);
+}
+
+.role-card__perms {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: var(--text-sm);
+}
+
+.role-card__perms li[data-on="true"] {
+  color: var(--m1-green-strong);
+  font-weight: 600;
+}
+
+.role-card__perms li[data-on="false"] {
+  color: var(--m1-taken-ink);
+}
+
+.role-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.role-form__perms {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.user-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+}
+
+.user-row__who {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.user-row__meta {
+  color: var(--m1-soft);
+  font-size: var(--text-sm);
+}
+
+.user-row__roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: end;
+}
+
+.admin-flag[data-tone="role"] {
+  background: var(--m1-green-soft);
+  color: var(--m1-green-strong);
+}
+
+@media (max-width: 720px) {
+  .user-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .user-row__roles {
+    grid-column: 1 / -1;
+    justify-content: start;
+    order: 3;
+  }
+}

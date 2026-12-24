@@ -70,11 +70,12 @@ describe("AuthService.login", () => {
 });
 
 describe("toJwtPayload", () => {
-  it("fails loudly when a stored role code is unknown to contracts", () => {
-    expect(() => toJwtPayload({ ...alice, roleCodes: ["wizard"] })).toThrow();
+  it("carries roles administrators created, and fails loudly on a malformed stored code", () => {
+    expect(toJwtPayload({ ...alice, roleCodes: ["librarian"] }).roles).toEqual(["librarian"]);
+    expect(() => toJwtPayload({ ...alice, roleCodes: ["Not A Code"] })).toThrow();
   });
 
-  it("fails when a user has no roles at all", () => {
-    expect(() => toJwtPayload({ ...alice, roleCodes: [] })).toThrow();
+  it("lets a user without any role sign in as an ordinary user", () => {
+    expect(toJwtPayload({ ...alice, roleCodes: [] }).roles).toEqual([]);
   });
 });

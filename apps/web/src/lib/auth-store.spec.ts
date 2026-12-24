@@ -45,7 +45,7 @@ describe("createAuthStore", () => {
     const badUser = memoryStorage();
     badUser.setItem(
       "campus-space.session",
-      JSON.stringify({ accessToken: "tok", user: { ...user, roles: ["root"] } }),
+      JSON.stringify({ accessToken: "tok", user: { ...user, roles: ["Not A Role"] } }),
     );
     expect(createAuthStore(badUser).getSession()).toBeNull();
 

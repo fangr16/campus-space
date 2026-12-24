@@ -33,6 +33,7 @@ export class RolesGuard implements CanActivate {
   }
 }
 
-export function hasAnyRole(held: readonly Role[], required: readonly Role[]): boolean {
+/** `held` may include roles administrators created; only the required built-in ones count. */
+export function hasAnyRole(held: readonly string[], required: readonly Role[]): boolean {
   return required.some((role) => held.includes(role));
 }

@@ -1,16 +1,14 @@
-import type { AdminRoomChange } from "@campus/contracts";
+import { type AdminRoomChange, Permission } from "@campus/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App as AntApp, Button, Modal, Popconfirm, Tooltip } from "antd";
 import { type ReactElement, useCallback, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ApiClientError } from "../../../lib/api-client";
-import { useSession } from "../../../lib/app-context";
 import { fetchSettings } from "../api";
 import { LoadError } from "../LoadError";
 import { parseFormSettings } from "../reservation.model";
 import { AdminFrame } from "./AdminFrame";
 import {
-  canManageRooms,
   describeAdminError,
   describeChange,
   hoursChanged,
@@ -32,6 +30,7 @@ import {
 import { LayoutEditor } from "./LayoutEditor";
 import { RoomForm } from "./RoomForm";
 import { ScreenDialog } from "./ScreenDialog";
+import { useMyPermissions } from "./useMyPermissions";
 
 const HOLD = "先保存或放弃平面图的改动";
 
@@ -44,7 +43,7 @@ export function AdminRoomPage() {
   const { id = "" } = useParams();
   const queryClient = useQueryClient();
   const { message, modal } = AntApp.useApp();
-  const allowed = canManageRooms(useSession()?.user.roles ?? []);
+  const allowed = useMyPermissions().has(Permission.M1_ROOM_MANAGE);
   const [dirty, setDirty] = useState(false);
   const [editing, setEditing] = useState(false);
   const [screenOpen, setScreenOpen] = useState(false);
@@ -135,6 +134,7 @@ export function AdminRoomPage() {
   return (
     <AdminFrame
       title={room ? room.name : "自习室"}
+      need={Permission.M1_ROOM_MANAGE}
       lede={
         room
           ? `${room.code} · ${room.building} ${room.floor} 层 · ${room.openFrom}–${room.openTo} 开放 · ${room.departmentId ? `${room.departmentId} 院系专用` : "全校开放"}`

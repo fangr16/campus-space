@@ -1,12 +1,13 @@
+import { Permission } from "@campus/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Input } from "antd";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { useSession } from "../../../lib/app-context";
 import { LoadError } from "../LoadError";
 import { AdminFrame } from "./AdminFrame";
-import { canManageRooms, matchRoom } from "./admin.model";
+import { matchRoom } from "./admin.model";
 import { adminKeys, fetchAdminRooms } from "./admin-api";
+import { useMyPermissions } from "./useMyPermissions";
 
 /**
  * Every room for its managers (REQ-M1-02, TASK-014), retired ones last, with what still needs
@@ -15,7 +16,7 @@ import { adminKeys, fetchAdminRooms } from "./admin-api";
 export function AdminRoomsPage() {
   const navigate = useNavigate();
   const [keyword, setKeyword] = useState("");
-  const allowed = canManageRooms(useSession()?.user.roles ?? []);
+  const allowed = useMyPermissions().has(Permission.M1_ROOM_MANAGE);
   const rooms = useQuery({
     queryKey: adminKeys.rooms,
     queryFn: fetchAdminRooms,
@@ -26,6 +27,7 @@ export function AdminRoomsPage() {
   return (
     <AdminFrame
       title="管理自习室"
+      need={Permission.M1_ROOM_MANAGE}
       lede="新建自习室，摆座位和插座，配签到屏幕。改动保存后学生马上能看到。"
       actions={
         <div className="admin-head-actions">

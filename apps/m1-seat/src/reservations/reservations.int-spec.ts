@@ -1,17 +1,20 @@
-import { INTERNAL_TOKEN_HEADER, type JwtPayload, Role } from "@campus/contracts";
+import { INTERNAL_TOKEN_HEADER, type JwtPayload, Permission, Role } from "@campus/contracts";
 import type { INestApplication } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { StaticPermissions } from "../../test/permissions";
 import { createAppModule } from "../app.module";
 import { CheckInRepository } from "../check-in/check-in.repository";
+import { PERMISSIONS } from "../permissions/permission-client";
 import { PrismaService } from "../prisma/prisma.service";
 import { RemindersRepository } from "../reminders/reminders.repository";
 import { CheckedInError, NotBookedError, ReservationsRepository } from "./reservations.repository";
 
 const options = { jwtSecret: "int-secret-0123456789", internalToken: "int-token", expiresIn: "1h" };
 const jwt = new JwtService({ secret: options.jwtSecret });
+const permissions = new StaticPermissions({ admin: [Permission.M1_RULES_MANAGE] });
 const token = (sub: string, roles: Role[] = [Role.STUDENT]) =>
   jwt.sign({
     sub,
@@ -39,7 +42,10 @@ let seatB: string;
 beforeAll(async () => {
   const moduleRef = await Test.createTestingModule({
     imports: [createAppModule(options)],
-  }).compile();
+  })
+    .overrideProvider(PERMISSIONS)
+    .useValue(permissions)
+    .compile();
   app = moduleRef.createNestApplication();
   app.setGlobalPrefix("api/m1");
   await app.init();

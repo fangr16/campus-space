@@ -3,7 +3,9 @@ import {
   type AdminRoomChange,
   AdminRule,
   type LayoutProblem,
-  Role,
+  PERMISSIONS_UNAVAILABLE,
+  Permission,
+  RoleRule,
   type RoomInput,
 } from "@campus/contracts";
 import { ApiClientError } from "../../../lib/api-client";
@@ -11,17 +13,39 @@ import { describeError } from "../reservation.model";
 
 /* Pure helpers of the management pages (TASK-014). */
 
-const MANAGERS: ReadonlySet<string> = new Set([Role.ROOM_MANAGER, Role.ADMIN]);
-
-/** Room managers and administrators manage every room (组长 2026-12-24). */
-export function canManageRooms(roles: readonly string[]): boolean {
-  return roles.some((role) => MANAGERS.has(role));
+export interface AdminSection {
+  to: string;
+  label: string;
+  /** What the caller must hold right now to use the section (TASK-040). */
+  need: Permission;
 }
 
-/** Only system administrators change the booking rules (组长 2026-12-23). */
-export function canEditRules(roles: readonly string[]): boolean {
-  return roles.includes(Role.ADMIN);
+/** The management sections in menu order, each behind its permission. */
+export const ADMIN_SECTIONS: readonly AdminSection[] = [
+  { to: "/m1/admin/rooms", label: "自习室", need: Permission.M1_ROOM_MANAGE },
+  { to: "/m1/admin/violations", label: "违约记录", need: Permission.M1_VIOLATION_VOID },
+  { to: "/m1/admin/settings", label: "预约规则", need: Permission.M1_RULES_MANAGE },
+  { to: "/m1/admin/roles", label: "角色和权限", need: Permission.ROLE_MANAGE },
+  { to: "/m1/admin/users", label: "用户", need: Permission.ROLE_MANAGE },
+];
+
+export function sectionsFor(permissions: readonly string[]): AdminSection[] {
+  return ADMIN_SECTIONS.filter((section) => permissions.includes(section.need));
 }
+
+/** Where the way into management leads: the first section the caller may use, if any. */
+export function adminHome(permissions: readonly string[]): string | null {
+  return sectionsFor(permissions)[0]?.to ?? null;
+}
+
+/** What a page needs, in words, for "你没有……的权限". */
+export const NEED_LABEL: Readonly<Record<Permission, string>> = {
+  [Permission.M1_ROOM_MANAGE]: "管理自习室",
+  [Permission.M1_VIOLATION_VOID]: "作废违约",
+  [Permission.M1_RULES_MANAGE]: "改预约规则",
+  [Permission.M1_STATS_READ]: "看运营统计",
+  [Permission.ROLE_MANAGE]: "管理角色和权限",
+};
 
 /** "01、02、W1", or the first five and how many more. */
 export function listCodes(codes: readonly string[]): string {
@@ -59,10 +83,27 @@ export function isStale(error: unknown): boolean {
   return refusedProblem(error)?.rule === AdminRule.STALE;
 }
 
+const OTHER_TEXT: Readonly<Record<string, (codes: string) => string>> = {
+  [RoleRule.CODE_TAKEN]: () => "已经有角色用了这个代码，换一个吧",
+  [RoleRule.BUILT_IN]: () => "内置角色不能改名，也不能删除",
+  [RoleRule.ADMIN_FIXED]: () => "系统管理员始终拥有全部权限，不能改",
+  [RoleRule.LAST_ADMIN]: () => "这是最后一个系统管理员，不能去掉他的管理员角色",
+  [RoleRule.UNKNOWN_ROLE]: (codes) => `角色 ${codes} 已经不存在了，请刷新后再试`,
+  [PERMISSIONS_UNAVAILABLE]: () => "暂时无法确认权限，请稍后再试",
+};
+
 /** What to tell a manager when a call fails; never the server's English message. */
 export function describeAdminError(error: unknown, fallback = "没有保存成功，请稍后再试"): string {
   const problem = refusedProblem(error);
   if (problem) return describeProblem(problem);
+  if (error instanceof ApiClientError) {
+    const details = error.details as { rule?: unknown; codes?: unknown } | undefined;
+    const text = typeof details?.rule === "string" ? OTHER_TEXT[details.rule] : undefined;
+    if (text) {
+      const codes = Array.isArray(details?.codes) ? details.codes.map(String) : [];
+      return text(listCodes(codes));
+    }
+  }
   if (error instanceof ApiClientError && error.status === 400) {
     return "填写的内容不符合要求，请检查后再保存";
   }

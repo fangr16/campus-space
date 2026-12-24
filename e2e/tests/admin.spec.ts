@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
 
 /*
  * M1 management (TASK-014). Rooms are never deleted, so the floor-plan journey reuses one room,
@@ -74,14 +74,14 @@ async function freshRoom(page: Page, token: string): Promise<Detail> {
 test.describe("M1 management (TASK-014)", () => {
   test("students see neither the way in nor the pages", async ({ page }) => {
     await login(page, "student");
-    await expect(page.getByRole("link", { name: "管理自习室" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "管理", exact: true })).toHaveCount(0);
     await page.goto("/m1/admin/rooms");
-    await expect(page.getByRole("alert")).toContainText("只有教室管理员和系统管理员能进入管理页面");
+    await expect(page.getByRole("alert")).toContainText('你没有"管理自习室"的权限');
   });
 
   test("a room code already in use is refused in plain words", async ({ page }) => {
     await login(page, "manager");
-    await page.getByRole("link", { name: "管理自习室" }).click();
+    await page.getByRole("link", { name: "管理", exact: true }).click();
     await page.getByRole("button", { name: "新建自习室" }).click();
     const form = page.getByTestId("room-form");
     await form.getByLabel("编号").fill("LIB-301");
@@ -215,4 +215,72 @@ test.describe("M1 management (TASK-014)", () => {
     await expect(page).toHaveURL(/roomId=/);
     await expect(page.getByRole("table")).toBeVisible();
   });
+
+  test("a role made and given by an administrator applies at once, and so does taking it away", async ({
+    browser,
+  }) => {
+    const admin = await signedIn(browser, "admin");
+    const student = await signedIn(browser, "student");
+    const adminToken = await tokenOf(admin.page, "admin");
+    const studentId = await userIdOf(admin.page, adminToken, "student");
+    // A leftover from an interrupted run would make the name below ambiguous.
+    await admin.page.request.delete(`${API}/api/platform/roles/e2e_voider`, {
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    try {
+      await admin.page.goto("/m1/admin/roles");
+      await admin.page.getByRole("button", { name: "新建角色" }).click();
+      const form = admin.page.getByTestId("role-form");
+      await form.getByLabel("代码").fill("e2e_voider");
+      await form.getByLabel("名称").fill("违约复核员");
+      await form.getByLabel("作废违约").check();
+      await form.getByRole("button", { name: "保存" }).click();
+      await expect(admin.page.locator('[data-role-code="e2e_voider"]')).toContainText("✓ 作废违约");
+
+      await admin.page.goto("/m1/admin/users?q=student");
+      const row = admin.page.locator('[data-username="student"]');
+      await row.getByRole("button", { name: "改角色" }).click();
+      await admin.page.getByLabel(/违约复核员/).check();
+      await admin.page.getByRole("button", { name: "保存" }).click();
+      await expect(row).toContainText("违约复核员");
+
+      // The student, still on the token from before, can now open the violations page only.
+      await student.page.goto("/m1/admin/violations");
+      await expect(student.page.getByRole("heading", { name: "违约记录" })).toBeVisible();
+      await student.page.goto("/m1/admin/rooms");
+      await expect(student.page.getByRole("alert")).toContainText("管理自习室");
+
+      const res = await admin.page.request.put(`${API}/api/platform/users/${studentId}/roles`, {
+        headers: { authorization: `Bearer ${adminToken}` },
+        data: { roles: ["student"] },
+      });
+      expect(res.ok()).toBe(true);
+      await student.page.goto("/m1/admin/violations");
+      await expect(student.page.getByRole("alert")).toContainText("作废违约");
+    } finally {
+      await admin.page.request.delete(`${API}/api/platform/roles/e2e_voider`, {
+        headers: { authorization: `Bearer ${adminToken}` },
+      });
+      await admin.context.close();
+      await student.context.close();
+    }
+  });
 });
+
+/** A separate browser signed in as `username`, so two people can act side by side. */
+async function signedIn(browser: Browser, username: string) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await login(page, username);
+  return { context, page };
+}
+
+async function userIdOf(page: Page, token: string, username: string): Promise<string> {
+  const res = await page.request.get(`${API}/api/platform/users?q=${username}`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  const users: { id: string; username: string }[] = (await res.json()).data;
+  const found = users.find((u) => u.username === username);
+  if (!found) throw new Error(`no user ${username}`);
+  return found.id;
+}

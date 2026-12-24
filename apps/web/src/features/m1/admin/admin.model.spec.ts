@@ -1,9 +1,8 @@
-import { type AdminRoom, ErrorCode } from "@campus/contracts";
+import { type AdminRoom, ErrorCode, Permission } from "@campus/contracts";
 import { describe, expect, it } from "vitest";
 import { ApiClientError } from "../../../lib/api-client";
 import {
-  canEditRules,
-  canManageRooms,
+  adminHome,
   clockOptions,
   describeAdminError,
   describeChange,
@@ -14,6 +13,7 @@ import {
   matchRoom,
   NEW_ROOM,
   refusedProblem,
+  sectionsFor,
   suggestions,
   toFormValues,
   toRoomInput,
@@ -40,13 +40,21 @@ const room: AdminRoom = {
   version: 4,
 };
 
-describe("who may manage", () => {
-  it("lets room managers and administrators manage rooms, and only administrators edit rules", () => {
-    expect(canManageRooms(["room_manager"])).toBe(true);
-    expect(canManageRooms(["admin"])).toBe(true);
-    expect(canManageRooms(["student", "ops_manager"])).toBe(false);
-    expect(canEditRules(["room_manager"])).toBe(false);
-    expect(canEditRules(["admin"])).toBe(true);
+describe("who may manage what", () => {
+  it("shows each section to whoever holds its permission, and leads in to the first", () => {
+    const voider = [Permission.M1_VIOLATION_VOID];
+    expect(sectionsFor(voider).map((s) => s.label)).toEqual(["违约记录"]);
+    expect(adminHome(voider)).toBe("/m1/admin/violations");
+    const admin = Object.values(Permission);
+    expect(sectionsFor(admin).map((s) => s.label)).toEqual([
+      "自习室",
+      "违约记录",
+      "预约规则",
+      "角色和权限",
+      "用户",
+    ]);
+    expect(adminHome([])).toBeNull();
+    expect(adminHome([Permission.M1_STATS_READ])).toBeNull();
   });
 });
 
@@ -60,6 +68,18 @@ describe("describeAdminError", () => {
     );
     expect(describeAdminError(refused(409, { rule: "room-code-taken" }))).toBe(
       "已经有自习室用了这个编号，换一个吧",
+    );
+  });
+
+  it("explains role refusals and a permission check that could not be made", () => {
+    expect(describeAdminError(refused(409, { rule: "last-admin" }))).toBe(
+      "这是最后一个系统管理员，不能去掉他的管理员角色",
+    );
+    expect(describeAdminError(refused(400, { rule: "unknown-role", codes: ["librarian"] }))).toBe(
+      "角色 librarian 已经不存在了，请刷新后再试",
+    );
+    expect(describeAdminError(refused(503, { rule: "permissions-unavailable" }))).toBe(
+      "暂时无法确认权限，请稍后再试",
     );
   });
 

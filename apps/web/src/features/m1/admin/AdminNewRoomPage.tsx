@@ -1,24 +1,19 @@
+import { Permission } from "@campus/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App as AntApp } from "antd";
 import { useNavigate } from "react-router";
-import { useSession } from "../../../lib/app-context";
 import { AdminFrame } from "./AdminFrame";
-import {
-  canManageRooms,
-  describeAdminError,
-  NEW_ROOM,
-  suggestions,
-  toRoomInput,
-} from "./admin.model";
+import { describeAdminError, NEW_ROOM, suggestions, toRoomInput } from "./admin.model";
 import { adminKeys, createRoom, fetchAdminRooms } from "./admin-api";
 import { RoomForm } from "./RoomForm";
+import { useMyPermissions } from "./useMyPermissions";
 
 /** Registers a room (REQ-M1-02); seats and outlets are placed on its page right after. */
 export function AdminNewRoomPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { message } = AntApp.useApp();
-  const allowed = canManageRooms(useSession()?.user.roles ?? []);
+  const allowed = useMyPermissions().has(Permission.M1_ROOM_MANAGE);
   const rooms = useQuery({ queryKey: adminKeys.rooms, queryFn: fetchAdminRooms, enabled: allowed });
   const create = useMutation({
     mutationFn: createRoom,
@@ -34,6 +29,7 @@ export function AdminNewRoomPage() {
   return (
     <AdminFrame
       title="新建自习室"
+      need={Permission.M1_ROOM_MANAGE}
       lede="先填基本信息，保存后再在平面图上摆座位和插座。学生要等有了座位才能约。"
     >
       <section className="m1-card admin-card">

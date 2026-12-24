@@ -5,12 +5,18 @@ import {
   AdminRoomSchema,
   type AdminViolationQuery,
   AdminViolationSchema,
+  type CreateRoleRequest,
+  DeleteRoleResultSchema,
   HoursImpactSchema,
+  MyPermissionsSchema,
+  RoleDtoSchema,
   type RoomInput,
   type RoomLayoutRequest,
   ScreenLinkSchema,
   SettingDtoSchema,
+  type UpdateRoleRequest,
   type UpdateRoomRequest,
+  UserSummarySchema,
   VoidViolationsResultSchema,
 } from "@campus/contracts";
 import { z } from "zod";
@@ -83,4 +89,46 @@ export function voidViolations(ids: string[], reason: string) {
 /** System administrators only (组长 2026-12-23). */
 export function updateSetting(key: string, value: string) {
   return api.put(`/api/m1/settings/${encodeURIComponent(key)}`, SettingDtoSchema, { value });
+}
+
+/** What the caller may manage in M1 right now (TASK-040). */
+export function fetchMyPermissions() {
+  return api.get("/api/m1/me/permissions", MyPermissionsSchema);
+}
+
+/* Roles live in platform; only system administrators get past its checks (REQ-M1-01). */
+
+const RoleListSchema = z.array(RoleDtoSchema);
+const UserListSchema = z.array(UserSummarySchema);
+const rolePath = (code: string) => `/api/platform/roles/${encodeURIComponent(code)}`;
+
+export const roleKeys = {
+  roles: ["platform", "roles"] as const,
+  users: (q: string) => ["platform", "users", q] as const,
+};
+
+export function fetchRoles() {
+  return api.get("/api/platform/roles", RoleListSchema);
+}
+
+export function createRole(request: CreateRoleRequest) {
+  return api.post("/api/platform/roles", RoleDtoSchema, request);
+}
+
+export function updateRole(code: string, request: UpdateRoleRequest) {
+  return api.put(rolePath(code), RoleDtoSchema, request);
+}
+
+export function deleteRole(code: string) {
+  return api.delete(rolePath(code), DeleteRoleResultSchema);
+}
+
+export function searchUsers(q: string) {
+  return api.get(`/api/platform/users?${new URLSearchParams({ q })}`, UserListSchema);
+}
+
+export function setUserRoles(id: string, roles: string[]) {
+  return api.put(`/api/platform/users/${encodeURIComponent(id)}/roles`, UserSummarySchema, {
+    roles,
+  });
 }

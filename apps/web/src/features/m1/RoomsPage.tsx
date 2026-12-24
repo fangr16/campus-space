@@ -1,8 +1,8 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Input, Segmented } from "antd";
 import { Link, useLocation, useSearchParams } from "react-router";
-import { useSession } from "../../lib/app-context";
-import { canManageRooms } from "./admin/admin.model";
+import { adminHome } from "./admin/admin.model";
+import { useMyPermissions } from "./admin/useMyPermissions";
 import { fetchRooms } from "./api";
 import { LoadError } from "./LoadError";
 import { M1Page } from "./M1Page";
@@ -21,7 +21,8 @@ export function RoomsPage() {
   const search = readRoomSearch(params);
   const time = useTimeWindow();
   const location = useLocation();
-  const manager = canManageRooms(useSession()?.user.roles ?? []);
+  // Only for who may manage something right now (TASK-040); students see no way in.
+  const manage = adminHome(useMyPermissions().permissions);
   const rooms = useQuery({
     queryKey: ["m1", "rooms", search.keyword, time.slotRange],
     queryFn: () => fetchRooms({ keyword: search.keyword || undefined, ...time.slotRange }),
@@ -40,10 +41,10 @@ export function RoomsPage() {
         <div>
           <p className="m1-head__crumb">
             自习座位预约 · <Link to="/m1/reservations">我的预约</Link>
-            {manager ? (
+            {manage ? (
               <>
                 {" "}
-                · <Link to="/m1/admin/rooms">管理自习室</Link>
+                · <Link to={manage}>管理</Link>
               </>
             ) : null}
           </p>

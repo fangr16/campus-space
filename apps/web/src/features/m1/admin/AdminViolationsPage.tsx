@@ -1,16 +1,16 @@
 import type { AdminViolation } from "@campus/contracts";
-import { MAX_VIOLATIONS_LISTED } from "@campus/contracts";
+import { MAX_VIOLATIONS_LISTED, Permission } from "@campus/contracts";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App as AntApp, Button, Input, Modal, Select, Table } from "antd";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
-import { useSession } from "../../../lib/app-context";
 import { fetchSettings } from "../api";
 import { LoadError } from "../LoadError";
 import { formatWindow, parseFormSettings } from "../reservation.model";
 import { AdminFrame } from "./AdminFrame";
-import { canManageRooms, describeAdminError, formatMoment } from "./admin.model";
+import { describeAdminError, formatMoment } from "./admin.model";
 import { adminKeys, fetchAdminRooms, fetchViolations, voidViolations } from "./admin-api";
+import { useMyPermissions } from "./useMyPermissions";
 import {
   readViolationQuery,
   studentLabel,
@@ -27,7 +27,7 @@ import {
 export function AdminViolationsPage() {
   const queryClient = useQueryClient();
   const { message } = AntApp.useApp();
-  const allowed = canManageRooms(useSession()?.user.roles ?? []);
+  const allowed = useMyPermissions().has(Permission.M1_VIOLATION_VOID);
   const [params, setParams] = useSearchParams();
   const query = readViolationQuery(params);
   const [chosen, setChosen] = useState<string[]>([]);
@@ -65,6 +65,7 @@ export function AdminViolationsPage() {
   return (
     <AdminFrame
       title="违约记录"
+      need={Permission.M1_VIOLATION_VOID}
       lede="学生开始后 15 分钟没签到会被记一次违约。不是学生的原因（比如签到屏幕坏了）可以作废。"
     >
       <section className="m1-card admin-card violations">

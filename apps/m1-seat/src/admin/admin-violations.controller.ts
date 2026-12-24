@@ -1,21 +1,22 @@
-import { CurrentUser, Roles } from "@campus/auth";
+import { CurrentUser } from "@campus/auth";
 import {
   type AdminViolation,
   type AdminViolationQuery,
   AdminViolationQuerySchema,
   type JwtPayload,
-  Role,
+  Permission,
   type VoidViolationsRequest,
   VoidViolationsRequestSchema,
   type VoidViolationsResult,
 } from "@campus/contracts";
 import { ZodValidationPipe } from "@campus/nest-common";
 import { Body, Controller, Get, HttpCode, Post, Query } from "@nestjs/common";
+import { RequirePermission } from "../permissions/permission.guard";
 import { AdminViolationsService } from "./admin-violations.service";
 
-/** No-shows for room managers and administrators (REQ-M1-06 item 11). */
+/** No-shows, for whoever holds "作废违约" right now (REQ-M1-06 item 11, TASK-040). */
 @Controller("admin/violations")
-@Roles(Role.ROOM_MANAGER, Role.ADMIN)
+@RequirePermission(Permission.M1_VIOLATION_VOID)
 export class AdminViolationsController {
   constructor(private readonly violations: AdminViolationsService) {}
 
