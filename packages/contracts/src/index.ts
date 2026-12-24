@@ -3,6 +3,7 @@ export * from "./envelope";
 export * from "./events";
 export * from "./m1";
 export * from "./m1-admin";
+export * from "./m1-stats";
 export * from "./m3";
 export * from "./notifications";
 export * from "./roles";

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 
 /*
@@ -214,6 +215,56 @@ test.describe("M1 management (TASK-014)", () => {
     await page.getByTitle(/LIB-301/).click();
     await expect(page).toHaveURL(/roomId=/);
     await expect(page.getByRole("table")).toBeVisible();
+  });
+
+  test("operations statistics agree with the API, export the room table and shade seats (REQ-M1-08)", async ({
+    page,
+  }) => {
+    const token = await login(page, "admin");
+    await page.getByRole("link", { name: "管理", exact: true }).click();
+    await page.locator(".admin-nav").getByRole("link", { name: "运营统计" }).click();
+    await expect(page.getByRole("heading", { name: "运营统计" })).toBeVisible();
+    await page.getByRole("button", { name: "近 30 天" }).click();
+    await expect(page.getByRole("button", { name: "近 30 天" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    const from = await page.getByLabel("开始日期").inputValue();
+    const to = await page.getByLabel("结束日期").inputValue();
+    await expect(page).toHaveURL(new RegExp(`from=${from}&to=${to}`));
+
+    // The page shows what the API counts for the same range.
+    const res = await page.request.get(`${API}/api/m1/admin/stats?from=${from}&to=${to}`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const rooms: { counts: Record<string, number> }[] = (await res.json()).data.rooms;
+    const total = rooms.reduce(
+      (sum, r) => sum + Object.values(r.counts).reduce((a, b) => a + b, 0),
+      0,
+    );
+    await expect(page.getByRole("region", { name: "总数" })).toContainText(`预约${total} 次`);
+
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "导出表格（CSV）" }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe(`运营统计_${from}_${to}.csv`);
+    const text = await readFile(await file.path(), "utf8");
+    expect(text.startsWith("\uFEFF编号,名称,楼宇,状态,座位,预约,")).toBe(true);
+    expect(text).toContain("LIB-301,");
+
+    await page.getByRole("link", { name: /LIB-301/ }).click();
+    await expect(page.getByRole("heading", { name: /LIB-301/ })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`from=${from}&to=${to}`));
+    await page.locator('.heat-map__seat[data-seat-code="01"]').focus();
+    await expect(page.locator(".heat-map__readout")).toContainText("01 号座");
+    await page.getByRole("link", { name: "← 回到运营统计" }).click();
+    await expect(page.getByRole("heading", { name: "运营统计" })).toBeVisible();
+  });
+
+  test("statistics stay closed to anyone without 看运营统计", async ({ page }) => {
+    await login(page, "manager");
+    await page.goto("/m1/admin/stats");
+    await expect(page.getByRole("alert")).toContainText('你没有"看运营统计"的权限');
   });
 
   test("a role made and given by an administrator applies at once, and so does taking it away", async ({

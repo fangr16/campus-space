@@ -12,6 +12,7 @@ import { ReservationsModule } from "./reservations/reservations.module";
 import { RoomsModule } from "./rooms/rooms.module";
 import { SeatStatusModule } from "./seat-status/seat-status.module";
 import { SettingsModule } from "./settings/settings.module";
+import { StatsModule } from "./stats/stats.module";
 
 export const SERVICE_NAME = "m1";
 
@@ -37,6 +38,7 @@ export function createAppModule(options = authOptionsFromEnv()) {
       CheckInModule,
       RemindersModule,
       AdminModule,
+      StatsModule,
     ],
   })
   class AppModule {}

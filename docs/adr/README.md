@@ -60,5 +60,6 @@ Related: REQ-xx / TASK-xx / 其他 ADR
 | ADR-0024 | [再约由服务器推荐最近能约的时段，签到截止前都能取消，按楼宇筛选](implemented/2026-12-23-rebook-and-late-cancel.md) | implemented |
 | ADR-0025 | [M1 管理后台：自习室只注销不删除，平面图整张保存，改动带版本号，违约可以作废](implemented/2026-12-24-m1-management.md) | implemented |
 | ADR-0026 | [角色和权限由公共层保存，M1 每次管理操作都问公共层，改了立刻生效](implemented/2026-12-24-roles-and-permissions.md) | implemented |
+| ADR-0027 | [运营统计在数据库里分组计数，签到率只算结果已知的预约，只给汇总不给个人](implemented/2026-12-24-operations-stats.md) | implemented |
 
 > ADR-0002 到 0006 是组长在搭建 base repo 时做的启动决策，已随仓库落地，因此直接记为 implemented。任何组员可以提出新的 ADR 取代它们。

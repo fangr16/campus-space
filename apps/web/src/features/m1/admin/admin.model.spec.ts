@@ -49,12 +49,14 @@ describe("who may manage what", () => {
     expect(sectionsFor(admin).map((s) => s.label)).toEqual([
       "自习室",
       "违约记录",
+      "运营统计",
       "预约规则",
       "角色和权限",
       "用户",
     ]);
     expect(adminHome([])).toBeNull();
-    expect(adminHome([Permission.M1_STATS_READ])).toBeNull();
+    // Holders of 看运营统计 alone land on the statistics (REQ-M1-08).
+    expect(adminHome([Permission.M1_STATS_READ])).toBe("/m1/admin/stats");
   });
 });
 

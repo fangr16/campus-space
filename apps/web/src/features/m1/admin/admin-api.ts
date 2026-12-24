@@ -12,8 +12,12 @@ import {
   RoleDtoSchema,
   type RoomInput,
   type RoomLayoutRequest,
+  type RoomStatsQuery,
+  RoomStatsSchema,
   ScreenLinkSchema,
   SettingDtoSchema,
+  StatsOverviewSchema,
+  type StatsQuery,
   type UpdateRoleRequest,
   type UpdateRoomRequest,
   UserSummarySchema,
@@ -34,6 +38,9 @@ export const adminKeys = {
   rooms: ["m1", "admin", "rooms"] as const,
   room: (id: string) => ["m1", "admin", "rooms", id] as const,
   violations: (query: AdminViolationQuery) => ["m1", "admin", "violations", query] as const,
+  stats: (query: StatsQuery) => ["m1", "admin", "stats", query] as const,
+  roomStats: (id: string, query: RoomStatsQuery) =>
+    ["m1", "admin", "stats", "rooms", id, query] as const,
 };
 
 export function fetchAdminRooms() {
@@ -84,6 +91,18 @@ export function fetchViolations(query: AdminViolationQuery) {
 
 export function voidViolations(ids: string[], reason: string) {
   return api.post("/api/m1/admin/violations/void", VoidViolationsResultSchema, { ids, reason });
+}
+
+/** Operations statistics for holders of "看运营统计" (REQ-M1-08). */
+export function fetchStats(query: StatsQuery) {
+  const params = new URLSearchParams({ from: query.from, to: query.to });
+  if (query.building) params.set("building", query.building);
+  return api.get(`/api/m1/admin/stats?${params}`, StatsOverviewSchema);
+}
+
+export function fetchRoomStats(id: string, query: RoomStatsQuery) {
+  const params = new URLSearchParams({ from: query.from, to: query.to });
+  return api.get(`/api/m1/admin/stats/rooms/${encodeURIComponent(id)}?${params}`, RoomStatsSchema);
 }
 
 /** System administrators only (组长 2026-12-23). */

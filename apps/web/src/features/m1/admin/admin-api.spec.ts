@@ -52,6 +52,17 @@ describe("management calls", () => {
     ]);
   });
 
+  it("asks for statistics of a range, a building only when one is chosen", async () => {
+    await calls.fetchStats({ from: "2026-12-01", to: "2026-12-07" });
+    expect(pathOf(api.get)).toBe("/api/m1/admin/stats?from=2026-12-01&to=2026-12-07");
+    await calls.fetchStats({ from: "2026-12-01", to: "2026-12-07", building: "图书馆" });
+    expect(pathOf(api.get)).toBe(
+      "/api/m1/admin/stats?from=2026-12-01&to=2026-12-07&building=%E5%9B%BE%E4%B9%A6%E9%A6%86",
+    );
+    await calls.fetchRoomStats("a/b", { from: "2026-12-01", to: "2026-12-01" });
+    expect(pathOf(api.get)).toBe("/api/m1/admin/stats/rooms/a%2Fb?from=2026-12-01&to=2026-12-01");
+  });
+
   it("leaves out empty violation filters and voids with a reason", async () => {
     await calls.fetchViolations({ roomId: "r1", day: undefined, student: "" });
     expect(pathOf(api.get)).toBe("/api/m1/admin/violations?roomId=r1");

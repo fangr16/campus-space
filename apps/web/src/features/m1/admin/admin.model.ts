@@ -24,6 +24,7 @@ export interface AdminSection {
 export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { to: "/m1/admin/rooms", label: "自习室", need: Permission.M1_ROOM_MANAGE },
   { to: "/m1/admin/violations", label: "违约记录", need: Permission.M1_VIOLATION_VOID },
+  { to: "/m1/admin/stats", label: "运营统计", need: Permission.M1_STATS_READ },
   { to: "/m1/admin/settings", label: "预约规则", need: Permission.M1_RULES_MANAGE },
   { to: "/m1/admin/roles", label: "角色和权限", need: Permission.ROLE_MANAGE },
   { to: "/m1/admin/users", label: "用户", need: Permission.ROLE_MANAGE },

@@ -4,8 +4,10 @@ import { AdminIndex } from "./features/m1/admin/AdminFrame";
 import { AdminNewRoomPage } from "./features/m1/admin/AdminNewRoomPage";
 import { AdminRolesPage } from "./features/m1/admin/AdminRolesPage";
 import { AdminRoomPage } from "./features/m1/admin/AdminRoomPage";
+import { AdminRoomStatsPage } from "./features/m1/admin/AdminRoomStatsPage";
 import { AdminRoomsPage } from "./features/m1/admin/AdminRoomsPage";
 import { AdminRulesPage } from "./features/m1/admin/AdminRulesPage";
+import { AdminStatsPage } from "./features/m1/admin/AdminStatsPage";
 import { AdminUsersPage } from "./features/m1/admin/AdminUsersPage";
 import { AdminViolationsPage } from "./features/m1/admin/AdminViolationsPage";
 import { CheckInPage } from "./features/m1/CheckInPage";
@@ -40,6 +42,8 @@ export function App() {
         <Route path="/m1/admin/rooms/new" element={<AdminNewRoomPage />} />
         <Route path="/m1/admin/rooms/:id" element={<AdminRoomPage />} />
         <Route path="/m1/admin/violations" element={<AdminViolationsPage />} />
+        <Route path="/m1/admin/stats" element={<AdminStatsPage />} />
+        <Route path="/m1/admin/stats/rooms/:id" element={<AdminRoomStatsPage />} />
         <Route path="/m1/admin/settings" element={<AdminRulesPage />} />
         <Route path="/m1/admin/roles" element={<AdminRolesPage />} />
         <Route path="/m1/admin/users" element={<AdminUsersPage />} />
