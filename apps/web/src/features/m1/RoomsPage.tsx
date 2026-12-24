@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Input, Pagination, Segmented } from "antd";
 import { useEffect } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
-import { fetchRoomBuildings, fetchRooms } from "./api";
+import { fetchRoomBuildings, fetchRoomPage } from "./api";
 import { LoadError } from "./LoadError";
 import { M1Page } from "./M1Page";
 import {
@@ -31,7 +31,7 @@ export function RoomsPage() {
   const rooms = useQuery({
     queryKey: ["m1", "rooms", search, time.slotRange],
     queryFn: () =>
-      fetchRooms({
+      fetchRoomPage({
         keyword: search.keyword || undefined,
         building: search.building || undefined,
         page: search.page,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildingOptions,
+  collectPages,
   emptyListText,
   pageCount,
   readRoomSearch,
@@ -77,5 +78,28 @@ describe("emptyListText", () => {
       "没有匹配的自习室，换个关键词试试。",
     );
     expect(emptyListText({ building: "", keyword: "" })).toBe("现在没有你能用的自习室。");
+  });
+});
+
+describe("collectPages (TASK-016)", () => {
+  const pages = [["a", "b"], ["c", "d"], ["e"]];
+  const source = (total: number) => async (page: number) => ({
+    data: pages[page - 1] ?? [],
+    meta: { total, page, pageSize: 2 },
+  });
+
+  it("gathers every page until the total is reached", async () => {
+    const asked: number[] = [];
+    const all = await collectPages(async (page) => {
+      asked.push(page);
+      return source(5)(page);
+    });
+    expect(all).toEqual(["a", "b", "c", "d", "e"]);
+    expect(asked).toEqual([1, 2, 3]);
+  });
+
+  it("stops at an empty page or at the page limit even if the total says more", async () => {
+    expect(await collectPages(source(99))).toEqual(["a", "b", "c", "d", "e"]);
+    expect(await collectPages(source(99), 2)).toEqual(["a", "b", "c", "d"]);
   });
 });

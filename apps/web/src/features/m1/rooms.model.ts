@@ -1,3 +1,5 @@
+import { MAX_ROOM_PAGE } from "@campus/contracts";
+
 /**
  * Search state of the room list kept in the URL (REQ-M1-07), so the floor plan links back to it.
  * `page` is 1-based (TASK-016, 组长 2026-12-24: 页码写进网址).
@@ -53,6 +55,23 @@ export function buildingOptions(buildings: readonly string[], chosen: string): s
 }
 
 /** Pages needed for `total` rooms; at least 1, so an empty list is page 1 of 1. */
+/**
+ * Every item of a paged list, asked for page by page until the total is in hand, a page comes
+ * back empty or `maxPages` is reached (TASK-016). M2's booking form lists every room this way.
+ */
+export async function collectPages<T>(
+  fetchPage: (page: number) => Promise<{ data: readonly T[]; meta: { total: number } }>,
+  maxPages: number = MAX_ROOM_PAGE,
+): Promise<T[]> {
+  let all: T[] = [];
+  for (let page = 1; page <= maxPages; page += 1) {
+    const { data, meta } = await fetchPage(page);
+    all = [...all, ...data];
+    if (data.length === 0 || all.length >= meta.total) break;
+  }
+  return all;
+}
+
 export function pageCount(total: number, pageSize: number): number {
   return Math.max(1, Math.ceil(total / pageSize));
 }

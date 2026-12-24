@@ -4,6 +4,7 @@ import {
   NextSlotSchema,
   ReservationDtoSchema,
   RoomBuildingsSchema,
+  type RoomDto,
   RoomDtoSchema,
   RoomOccupancySchema,
   type RoomQuery,
@@ -16,6 +17,10 @@ import {
 import { z } from "zod";
 import { api } from "../../lib/app-context";
 import type { HistoryCursor } from "./my-reservations.model";
+import { collectPages } from "./rooms.model";
+
+/** The largest page the list endpoints accept (`PageQuerySchema`). */
+const MAX_PAGE_SIZE = 100;
 
 const RoomListSchema = z.array(RoomDtoSchema);
 const ReservationListSchema = z.array(ReservationDtoSchema);
@@ -36,7 +41,7 @@ function toSearch(values: Record<string, string | undefined>): string {
 }
 
 /** One page of the rooms (TASK-016) with the total in `meta`. */
-export function fetchRooms(query: RoomQuery & WindowParams) {
+export function fetchRoomPage(query: RoomQuery & WindowParams) {
   const suffix = toSearch({
     building: query.building,
     keyword: query.keyword,
@@ -46,6 +51,16 @@ export function fetchRooms(query: RoomQuery & WindowParams) {
     pageSize: String(query.pageSize),
   });
   return api.getPage(`/api/m1/rooms${suffix}`, RoomListSchema);
+}
+
+/**
+ * Every room the caller may use, gathered page by page at the largest page size the server
+ * allows. M2's booking form relies on this whole list, as it did before the list was paged.
+ */
+export function fetchRooms(
+  query: Pick<Partial<RoomQuery>, "building" | "keyword"> & WindowParams = {},
+): Promise<RoomDto[]> {
+  return collectPages((page) => fetchRoomPage({ ...query, page, pageSize: MAX_PAGE_SIZE }));
 }
 
 /** Every building with a room the caller may use, for the building filter. */
