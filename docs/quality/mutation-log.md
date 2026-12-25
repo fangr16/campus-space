@@ -110,6 +110,15 @@ Stryker 报告留在各包的 `reports/mutation/`，不纳入版本管理。
 | contracts | 69 / 20 / 0 | 77.53% | 新增 `notifications.ts` 为 100%；新增的模板、去重、字段和长度约束变异均被契约测试杀死，存活仍为既有的 M1 时间窗口文案。 |
 | platform | 65 / 1 / 1 | 97.01%（覆盖 98.48%） | 新增 `notification-templates.ts` 与 `notifications.service.ts` 均为 100%；剩余存活和未覆盖来自既有 `auth.service.ts` 的默认期限与配置分支。 |
 
+## 2026-12-22 · TASK-015 座位下架接口（评审前）
+
+命令：`pnpm --filter @campus/contracts mutation`、`pnpm --filter @campus/m1-seat mutation`。
+
+| 包 | 杀死 / 存活 / 无覆盖 | 得分 | 说明 |
+|---|---|---|---|
+| contracts | 69 / 20 / 0 | 77.53% | 新增的 `SeatBlockRule`、`ReservationCancelReason` 只是常量，不产生变异；存活仍为既有的 M1 时间窗口文案。 |
+| M1 | 434 / 63 / 34 | 81.80%（覆盖 87.37%） | 新增 `seat-status/` 为 84.81%：`room-blocks.ts` 87.50%，`seat-status.service.ts` 79.63%。第一轮发现"维修中再来维修、只有借用时再来借用、维修中已有其他借用、开始等于结束"改坏后没有测试失败，补了 4 组测试，`room-blocks.ts` 存活从 18 降到 13。剩余存活是同时开始时的比较边界、多余的过滤等改与不改结果相同的变异，以及服务层的错误文案和传给数据库层的参数（由 `seat-status.int-spec.ts` 用真实数据库覆盖，变异测试只跑单元测试）。 |
+
 ## 2026-12-23 · M2（TASK-021～024 交付）
 
 ### Stryker（Vitest 4.1，`apps/m2-room`）

@@ -12,12 +12,14 @@ modules copy: migration → seed → repository → service → controller → u
   ADR-0010): MINE > BLOCKED > RESERVED at `from`, else FREE with `freeUntil`.
 - `reservations/` booking and cancellation (REQ-M1-04); rules are pure functions in
   `reservation-rules.ts`, the clock is injected (`CLOCK`). `settings/` holds module parameters.
-- Planned: check-in and no-show (REQ-M1-05, 06), `seat-status/` internal endpoints that M2
-  and M3 call to block and release seats (X-1, X-2).
+- `seat-status/` internal block/release for M3 and M2 (X-1, X-2, X-6, ADR-0019): BLOCKED rows
+  are derived from `room_blocks` by `room-blocks.ts` under the room's row lock.
+- Planned: check-in and no-show (REQ-M1-05, 06).
 
 ## Tables
 
-`rooms`, `seats`, `power_outlets`, `seat_statuses`, `reservations`, `settings`. Overlapping
+`rooms`, `seats`, `power_outlets`, `seat_statuses`, `reservations`, `settings`,
+`room_blocks`. Overlapping
 seat statuses are rejected by a database exclusion constraint (ADR-0009); never bypass it. `seats.hasPowerOutlet` is deprecated
 (derived at read time) and is dropped in the release after ADR-0007. `seat_statuses.source` is mandatory and mirrors
 `SeatStatusSource` in contracts (X-3). Never write a status row without `source` and `refId`.

@@ -30,6 +30,7 @@ model Room {
   updatedAt    DateTime      @updatedAt
   seats        Seat[]
   outlets      PowerOutlet[]
+  blocks       RoomBlock[]
 
   @@index([building])
   @@map("rooms")
@@ -37,16 +38,16 @@ model Room {
 
 /// Registered seat with a unique code inside its room and a position on the floor plan.
 model Seat {
-  id             String       @id @default(cuid())
+  id             String        @id @default(cuid())
   roomId         String
   code           String
-  x              Int          @default(0)
-  y              Int          @default(0)
+  x              Int           @default(0)
+  y              Int           @default(0)
   /// Deprecated since REQ-M1-10: derived from power_outlets at read time. Kept for one
   /// release so the previous image can still run against this schema (expand/contract).
-  hasPowerOutlet Boolean      @default(false)
-  isActive       Boolean      @default(true)
-  createdAt      DateTime     @default(now())
+  hasPowerOutlet Boolean       @default(false)
+  isActive       Boolean       @default(true)
+  createdAt      DateTime      @default(now())
   room           Room          @relation(fields: [roomId], references: [id], onDelete: Cascade)
   statuses       SeatStatus[]
   reservations   Reservation[]
@@ -145,4 +146,27 @@ model Setting {
   updatedAt DateTime @updatedAt
 
   @@map("settings")
+}
+
+/// A whole-room block requested by M3 (repair) or M2 (approved booking) through the internal
+/// seat-status endpoints (REQ-X-01, REQ-X-02, REQ-X-06). Blocks may overlap one another; the
+/// BLOCKED rows in seat_statuses are derived from the active ones and never overlap. Released
+/// blocks keep their row with `releasedAt` set, so the history stays traceable.
+model RoomBlock {
+  id         String           @id @default(cuid())
+  roomId     String
+  source     SeatStatusSource
+  /// Ticket id (M3) or booking id (M2); one block per (source, refId).
+  refId      String
+  from       DateTime
+  to         DateTime
+  reason     String?
+  releasedAt DateTime?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  room       Room             @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@unique([source, refId])
+  @@index([roomId, releasedAt])
+  @@map("room_blocks")
 }

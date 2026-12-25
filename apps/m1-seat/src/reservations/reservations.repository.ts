@@ -46,6 +46,9 @@ type ReservationRow = {
   seat: { code: string; room: { code: string; name: string } };
 };
 
+/** The reservation was no longer booked when the cancellation tried to apply. */
+export class NotBookedError extends Error {}
+
 /**
  * Data access for reservations. Writes that touch seat_statuses run in one transaction so a
  * reservation can never exist without its RESERVED status row (X-3 provenance).
@@ -111,15 +114,20 @@ export class ReservationsRepository {
   }
 
   /** Marks the reservation cancelled and releases its seat status in one transaction. */
+  /**
+   * Marks the reservation cancelled and releases its seat status in one transaction. Applies only
+   * while it is still booked, so a block that cancelled it first keeps its reason
+   * (NotBookedError).
+   */
   async cancel(id: string, reason: string, at: Date): Promise<ReservationDto> {
     const row = await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.reservation.update({
-        where: { id },
+      const { count } = await tx.reservation.updateMany({
+        where: { id, status: "BOOKED" },
         data: { status: "CANCELLED", cancelReason: reason, cancelledAt: at },
-        include: RESERVATION_INCLUDE,
       });
+      if (count === 0) throw new NotBookedError();
       await tx.seatStatus.deleteMany({ where: { source: "M1_RESERVATION", refId: id } });
-      return updated;
+      return tx.reservation.findUniqueOrThrow({ where: { id }, include: RESERVATION_INCLUDE });
     });
     return toDto(row);
   }

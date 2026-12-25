@@ -1,4 +1,4 @@
-import type { ReservationDto } from "@campus/contracts";
+import { ReservationCancelReason, type ReservationDto } from "@campus/contracts";
 
 export interface ReservationGroups {
   /** Still valid and not yet over, soonest first. */
@@ -37,6 +37,21 @@ export function describeStart(fromIso: string, toIso: string, now: Date): string
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours} 小时后开始`;
   return `${Math.floor(hours / 24)} 天后开始`;
+}
+
+const OFFLINE_REASON: Partial<Record<string, string>> = {
+  [ReservationCancelReason.ROOM_REPAIR]: "自习室维修",
+  [ReservationCancelReason.ROOM_BOOKING]: "整间教室被借用",
+};
+
+/**
+ * Status text in the history table. When M2 or M3 took the room offline the student sees why
+ * (REQ-X-06); their own cancellations and unknown reasons keep the plain label.
+ */
+export function historyStatus(reservation: ReservationDto): { text: string; offline: boolean } {
+  if (reservation.status === "BOOKED") return { text: "已结束", offline: false };
+  const why = reservation.cancelReason ? OFFLINE_REASON[reservation.cancelReason] : undefined;
+  return why ? { text: `已取消：${why}`, offline: true } : { text: "已取消", offline: false };
 }
 
 /** A reservation may be cancelled while it is booked and has not started. */

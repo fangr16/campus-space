@@ -5,6 +5,7 @@ import {
   describeStart,
   groupReservations,
   HISTORY_LIMIT,
+  historyStatus,
 } from "./my-reservations.model";
 
 const now = new Date("2026-11-10T02:00:00.000Z");
@@ -72,5 +73,33 @@ describe("canCancel", () => {
     expect(canCancel(reservation(1, 3), now)).toBe(true);
     expect(canCancel(reservation(-1, 1), now)).toBe(false);
     expect(canCancel(reservation(1, 3, "CANCELLED"), now)).toBe(false);
+  });
+});
+
+describe("historyStatus", () => {
+  const cancelled = (cancelReason: string | null) => ({
+    ...reservation(-3, -1, "CANCELLED"),
+    cancelReason,
+  });
+
+  it("says why a reservation was cancelled when the room was taken offline", () => {
+    expect(historyStatus(cancelled("room-repair"))).toEqual({
+      text: "已取消：自习室维修",
+      offline: true,
+    });
+    expect(historyStatus(cancelled("room-booking"))).toEqual({
+      text: "已取消：整间教室被借用",
+      offline: true,
+    });
+  });
+
+  it("keeps the plain label for the student's own cancellation and unknown reasons", () => {
+    expect(historyStatus(cancelled("user"))).toEqual({ text: "已取消", offline: false });
+    expect(historyStatus(cancelled("something-new")).text).toBe("已取消");
+    expect(historyStatus(cancelled(null)).text).toBe("已取消");
+  });
+
+  it("calls a booked reservation in the history finished", () => {
+    expect(historyStatus(reservation(-3, -1))).toEqual({ text: "已结束", offline: false });
   });
 });

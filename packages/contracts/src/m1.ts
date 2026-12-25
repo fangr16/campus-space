@@ -219,6 +219,18 @@ export const ReservationRule = {
 } as const;
 export type ReservationRule = (typeof ReservationRule)[keyof typeof ReservationRule];
 
+/**
+ * Values of `ReservationDto.cancelReason`: the student cancelled, or the room was taken offline
+ * by a repair (M3) or a whole-room booking (M2). Neither of the latter counts as a no-show.
+ */
+export const ReservationCancelReason = {
+  USER: "user",
+  ROOM_REPAIR: "room-repair",
+  ROOM_BOOKING: "room-booking",
+} as const;
+export type ReservationCancelReason =
+  (typeof ReservationCancelReason)[keyof typeof ReservationCancelReason];
+
 export const CreateReservationRequestSchema = z.object({
   seatId: z.string().min(1),
   from: z.string().datetime({ offset: true }),

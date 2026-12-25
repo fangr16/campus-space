@@ -6,6 +6,7 @@ import { PrismaModule } from "./prisma/prisma.module";
 import { PrismaService } from "./prisma/prisma.service";
 import { ReservationsModule } from "./reservations/reservations.module";
 import { RoomsModule } from "./rooms/rooms.module";
+import { SeatStatusModule } from "./seat-status/seat-status.module";
 import { SettingsModule } from "./settings/settings.module";
 
 export const SERVICE_NAME = "m1";
@@ -27,6 +28,7 @@ export function createAppModule(options = authOptionsFromEnv()) {
       RoomsModule,
       SettingsModule,
       ReservationsModule,
+      SeatStatusModule,
     ],
   })
   class AppModule {}
