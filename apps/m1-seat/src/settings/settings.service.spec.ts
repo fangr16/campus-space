@@ -26,6 +26,8 @@ describe("parseReservationSettings", () => {
       maxHours: Number(SETTING_DEFAULTS["reservation.maxHours"]),
       slotMinutes: 60,
       timezone: "Asia/Shanghai",
+      bookAheadDays: 3,
+      maxUpcoming: 3,
     });
   });
 
@@ -34,7 +36,9 @@ describe("parseReservationSettings", () => {
       parseReservationSettings([
         { key: "reservation.maxHours", value: "2" },
         { key: "room.timezone", value: "UTC" },
+        { key: "reservation.bookAheadDays", value: "7" },
+        { key: "reservation.maxUpcoming", value: "5" },
       ]),
-    ).toEqual({ maxHours: 2, slotMinutes: 60, timezone: "UTC" });
+    ).toEqual({ maxHours: 2, slotMinutes: 60, timezone: "UTC", bookAheadDays: 7, maxUpcoming: 5 });
   });
 });

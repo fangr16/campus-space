@@ -1,13 +1,22 @@
 import { type ReservationRule, type SettingDto, SettingKey } from "@campus/contracts";
+import { ApiClientError } from "../../lib/api-client";
 
 /** Parameters the reservation form needs, parsed from GET /api/m1/settings. */
 export interface ReservationFormSettings {
   maxHours: number;
   slotMinutes: number;
   timezone: string;
+  /** Days a student may book in, today included; the server enforces the same setting. */
+  bookAheadDays: number;
 }
 
-/** Reads the three keys; a missing or malformed number falls back so the form never offers nothing. */
+/**
+ * How long after its start a slot may still be booked: 15 minutes; the booker then has 15 minutes
+ * from booking to check in. The server enforces the same (reservation-rules.ts).
+ */
+export const BOOKABLE_AFTER_START_MS = 15 * 60_000;
+
+/** Reads the settings keys; a missing or malformed number falls back so the form never offers nothing. */
 export function parseFormSettings(settings: ReadonlyArray<SettingDto>): ReservationFormSettings {
   const get = (key: string, fallback: string) =>
     settings.find((s) => s.key === key)?.value ?? fallback;
@@ -19,6 +28,7 @@ export function parseFormSettings(settings: ReadonlyArray<SettingDto>): Reservat
     maxHours: positive(SettingKey.RESERVATION_MAX_HOURS, 4),
     slotMinutes: positive(SettingKey.RESERVATION_SLOT_MINUTES, 60),
     timezone: get(SettingKey.ROOM_TIMEZONE, "Asia/Shanghai"),
+    bookAheadDays: positive(SettingKey.RESERVATION_BOOK_AHEAD_DAYS, 3),
   };
 }
 
@@ -87,7 +97,7 @@ export function zonedToUtc(day: string, minutes: number, timeZone: string): Date
 }
 
 /** The days a student may pick: today and the next two days, as yyyy-mm-dd in the room zone. */
-export function dayOptions(now: Date, timeZone: string, count = 3): string[] {
+export function dayOptions(now: Date, timeZone: string, count: number): string[] {
   return Array.from({ length: count }, (_, i) =>
     localDay(new Date(now.getTime() + i * 86_400_000), timeZone),
   );
@@ -109,7 +119,8 @@ export function startOptions(
   const options: number[] = [];
   for (let t = first; t + settings.slotMinutes <= close; t += settings.slotMinutes) {
     const instant = zonedToUtc(day, t, settings.timezone);
-    if (instant.getTime() + settings.slotMinutes * 60_000 > now.getTime()) options.push(t);
+    // A slot that started more than 15 minutes ago can no longer be booked.
+    if (instant.getTime() + BOOKABLE_AFTER_START_MS >= now.getTime()) options.push(t);
   }
   return options;
 }
@@ -148,10 +159,21 @@ const RULE_MESSAGES: Record<ReservationRule, string> = {
   duration: "时长不符合要求：至少一个时段，且不超过上限",
   "opening-hours": "所选时间不在自习室开放时间内",
   "in-the-past": "不能预约已经过去的时间",
-  "user-overlap": "你在该时段已经持有一个座位",
-  "seat-overlap": "该座位在此时段已被预约",
-  "not-booked": "这条预约已不是有效状态",
-  "already-started": "预约已经开始，不能取消",
+  "user-overlap": "你在这个时段已经约了一个座位",
+  "seat-overlap": "这个座位在这个时段已经被约了",
+  "not-booked": "这条预约已经取消或结束了",
+  "already-started": "签到已截止，不能再取消",
+  "booking-closed": "这个时段开始已超过 15 分钟，不能再约了",
+  "too-far-ahead": "超出了可以提前预约的天数",
+  "too-many-upcoming": "你还没开始的预约已经到上限了，先取消一个再约",
+  "seat-blocked": "这间自习室这个时段不开放预约",
+  "check-in-not-open": "还没到签到时间：开始前 15 分钟才能签到",
+  "check-in-closed": "已经过了签到时间：开始后 15 分钟内才能签到",
+  "already-checked-in": "这条预约已经签到过了",
+  "check-in-unavailable": "这间自习室还没有设置签到屏幕，请联系管理员",
+  "wrong-code": "签到码不对，请看教室屏幕上的最新签到码",
+  "code-expired": "这个签到码已经过期，请看教室屏幕上的最新签到码",
+  "check-in-locked": "输错次数太多，请 10 分钟后再试",
 };
 
 /** Human-readable explanation of a rule name from error.details.rule. */
@@ -159,6 +181,33 @@ export function describeRule(rule: unknown, fallback: string): string {
   return typeof rule === "string" && rule in RULE_MESSAGES
     ? RULE_MESSAGES[rule as ReservationRule]
     : fallback;
+}
+
+const BLOCKED_BY: Record<string, string> = {
+  M3_REPAIR: "这间自习室正在维修，暂时不能预约",
+  M2_ROOM_BOOKING: "这间自习室这个时段被整间借用，不能预约",
+};
+
+/**
+ * What to tell the student when a request fails: the broken rule when the server names one,
+ * otherwise a plain reason by kind. Never the server's own (English) message (REQ-M1-13).
+ */
+export function describeError(error: unknown, fallback = "操作没有成功，请稍后再试"): string {
+  if (!(error instanceof ApiClientError)) {
+    // fetch rejects with a TypeError when the network or the server cannot be reached.
+    return error instanceof TypeError ? "网络连接失败，请检查网络后重试" : fallback;
+  }
+  const details = error.details as { rule?: unknown; blockedBy?: unknown } | undefined;
+  if (details?.rule === "seat-blocked" && typeof details.blockedBy === "string") {
+    return BLOCKED_BY[details.blockedBy] ?? RULE_MESSAGES["seat-blocked"];
+  }
+  const rule = describeRule(details?.rule, "");
+  if (rule) return rule;
+  if (error.status === 401) return "登录已过期，请重新登录";
+  if (error.status === 403) return "你没有权限做这件事";
+  if (error.status === 404) return "没有找到，可能已经不存在或不对你开放";
+  if (error.status >= 500) return "服务暂时不可用，请稍后再试";
+  return fallback;
 }
 
 /** "11-06 10:00–12:00" style label in the room zone for lists. */

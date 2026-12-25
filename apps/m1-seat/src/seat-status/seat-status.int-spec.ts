@@ -156,7 +156,10 @@ describe("POST /api/m1/seat-status/block", () => {
       "03": "BLOCKED:M3_REPAIR",
     });
     const attempt = await reserve("alice", seatIds[0] ?? "", 2, 3).expect(409);
-    expect(attempt.body.error.details.rule).toBe("seat-overlap");
+    expect(attempt.body.error.details).toMatchObject({
+      rule: "seat-blocked",
+      blockedBy: "M3_REPAIR",
+    });
   });
 
   it("cancels reservations inside the blocked time, says why, and leaves the rest alone", async () => {
@@ -225,7 +228,8 @@ describe("POST /api/m1/seat-status/block", () => {
   });
 
   it("never leaves a booked reservation inside a repair when both arrive together", async () => {
-    for (let round = 0; round < 5; round++) {
+    // Enough rounds to hit the lock-order race between a booking and a block (ADR-0023).
+    for (let round = 0; round < 30; round++) {
       await prisma.seatStatus.deleteMany();
       await prisma.reservation.deleteMany();
       await prisma.roomBlock.deleteMany();

@@ -6,10 +6,14 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { App } from "./app";
+import { authStore } from "./lib/app-context";
+import { clearCacheOnSignOut } from "./lib/session-cache";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 30_000, refetchOnWindowFocus: false } },
 });
+// One person's answers never outlive their session on a shared computer.
+clearCacheOnSignOut(authStore, queryClient);
 
 /** Ant Design theme mapped to the tokens in styles/tokens.css. */
 const theme = {

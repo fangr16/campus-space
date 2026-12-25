@@ -12,6 +12,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { CLOCK, type Clock } from "../clock";
+import { blockNotice } from "../reminders/reminder-rules";
 import { blockRejection, cancelReasonFor, deriveSegments } from "./room-blocks";
 import { RoomNotFoundError, SeatStatusRepository, type Tx } from "./seat-status.repository";
 
@@ -53,7 +54,14 @@ export class SeatStatusService {
         { roomId, source, refId, ...window, reason: request.reason ?? null },
         existing !== null,
       );
-      await this.repository.cancelReservationsIn(tx, roomId, window, cancelReasonFor(source), now);
+      await this.repository.cancelReservationsIn(
+        tx,
+        roomId,
+        window,
+        cancelReasonFor(source),
+        now,
+        blockNotice(source),
+      );
       return { roomId, affectedSeats: await this.rederive(tx, roomId, now) };
     });
   }

@@ -28,7 +28,9 @@ let prisma: PrismaService;
 let workerId: string;
 let reporterId: string;
 
-const notification = (overrides: Partial<NotificationRequest> = {}): NotificationRequest => ({
+type RepairRequest = Extract<NotificationRequest, { data: { ticketId: string } }>;
+
+const notification = (overrides: Partial<RepairRequest> = {}): RepairRequest => ({
   eventKey: "m3:ticket-1:SLA_ESCALATED",
   template: NotificationTemplate.REPAIR_SLA_ESCALATED,
   recipientIds: [workerId, reporterId],
@@ -77,7 +79,7 @@ describe("POST /api/platform/notifications/internal/send", () => {
       .set("authorization", `Bearer ${tokenFor(workerId)}`)
       .send(notification())
       .expect(401);
-    const invalid = await send(notification({ template: "unknown" as NotificationTemplate }));
+    const invalid = await send(notification({ template: "unknown" as RepairRequest["template"] }));
     expect(invalid.status).toBe(400);
     expect(invalid.body.error.code).toBe("VALIDATION_FAILED");
   });
@@ -93,6 +95,23 @@ describe("POST /api/platform/notifications/internal/send", () => {
     expect(rows.every((row) => row.title === "报修工单已超时升级")).toBe(true);
     expect(rows.every((row) => row.body.includes("ticket-1"))).toBe(true);
     expect(rows.every((row) => row.readAt === null)).toBe(true);
+  });
+
+  it("delivers an M1 seat notice with the server's copy and refuses ticket data for it", async () => {
+    const seat = {
+      eventKey: "m1:reservation-1:no_show",
+      template: NotificationTemplate.SEAT_NO_SHOW,
+      recipientIds: [reporterId],
+      data: { roomName: "图书馆三楼自习室", seatCode: "A-05", startLabel: "12月23日 14:00" },
+    } satisfies NotificationRequest;
+
+    expect((await send(seat).expect(200)).body.data).toEqual({ created: 1 });
+    const row = await prisma.notification.findFirstOrThrow({ where: { eventKey: seat.eventKey } });
+    expect(row).toMatchObject({ recipientId: reporterId, template: "seat.no_show" });
+    expect(row.title).toBe("预约已自动取消");
+    expect(row.body).toContain("图书馆三楼自习室 A-05 号座（12月23日 14:00 开始）");
+    const mixed = { ...seat, eventKey: "m1:reservation-2:no_show", data: { ticketId: "t-1" } };
+    expect((await send(mixed as unknown as NotificationRequest)).status).toBe(400);
   });
 
   it("keeps one row per recipient under concurrent duplicate delivery", async () => {

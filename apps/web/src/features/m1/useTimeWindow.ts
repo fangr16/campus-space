@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router";
 import { fetchSettings } from "./api";
 import { parseFormSettings, type ReservationFormSettings } from "./reservation.model";
@@ -10,13 +10,14 @@ import {
   windowRange,
   writeWindow,
 } from "./time-window.model";
+import { useNow } from "./useNow";
 
 export type ViewMode = "map" | "list";
 
-const NOW_REFRESH_MS = 60_000;
-
 export interface TimeWindowState {
   settings: ReservationFormSettings;
+  /** The settings request has finished; `settings` holds the defaults until it succeeds. */
+  settingsSettled: boolean;
   now: Date;
   window: TimeWindow;
   /** The first slot from the start: "is this seat free right then". */
@@ -37,18 +38,7 @@ export function useTimeWindow(): TimeWindowState {
   const [params, setParams] = useSearchParams();
   const settingsQuery = useQuery({ queryKey: ["m1", "settings"], queryFn: fetchSettings });
   const settings = useMemo(() => parseFormSettings(settingsQuery.data ?? []), [settingsQuery.data]);
-  // "now" moves once a minute and when the tab comes back, so a page left open does not keep
-  // offering a start that has already passed; it is otherwise stable to keep options steady.
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const refresh = () => setNow(new Date());
-    const timer = globalThis.setInterval(refresh, NOW_REFRESH_MS);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      globalThis.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, []);
+  const now = useNow();
   const window = useMemo(() => readWindow(params, settings, now), [params, settings, now]);
   const slotRange = useMemo(() => windowRange(window, settings, 1), [window, settings]);
   const horizon = useMemo(() => horizonRange(window, settings), [window, settings]);
@@ -75,5 +65,15 @@ export function useTimeWindow(): TimeWindowState {
     [setParams],
   );
 
-  return { settings, now, window, slotRange, horizon, setWindow, view, setView };
+  return {
+    settings,
+    settingsSettled: !settingsQuery.isPending,
+    now,
+    window,
+    slotRange,
+    horizon,
+    setWindow,
+    view,
+    setView,
+  };
 }

@@ -36,6 +36,41 @@ describe("NotificationRequestSchema", () => {
     ).toBe(false);
   });
 
+  it("accepts a seat notice with the room, seat and start the student will recognise", () => {
+    const seat = {
+      eventKey: "m1:reservation-1:check_in_open",
+      template: NotificationTemplate.SEAT_CHECK_IN_OPEN,
+      recipientIds: ["student-1"],
+      data: { roomName: " 图书馆三楼自习室 ", seatCode: "A-05", startLabel: "12月23日 14:00" },
+    };
+
+    expect(NotificationRequestSchema.parse(seat).data).toEqual({
+      roomName: "图书馆三楼自习室",
+      seatCode: "A-05",
+      startLabel: "12月23日 14:00",
+    });
+  });
+
+  it("rejects data that belongs to the other template family", () => {
+    const seatData = { roomName: "图书馆三楼自习室", seatCode: "A-05", startLabel: "14:00" };
+
+    expect(
+      NotificationRequestSchema.safeParse({
+        ...request,
+        template: NotificationTemplate.SEAT_NO_SHOW,
+        data: { ticketId: "ticket-1" },
+      }).success,
+    ).toBe(false);
+    expect(NotificationRequestSchema.safeParse({ ...request, data: seatData }).success).toBe(false);
+    expect(
+      NotificationRequestSchema.safeParse({
+        ...request,
+        template: NotificationTemplate.SEAT_NO_SHOW,
+        data: { ...seatData, body: "caller supplied" },
+      }).success,
+    ).toBe(false);
+  });
+
   it("rejects empty, duplicate, and excessive recipients", () => {
     expect(NotificationRequestSchema.safeParse({ ...request, recipientIds: [] }).success).toBe(
       false,

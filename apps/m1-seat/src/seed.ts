@@ -1,12 +1,15 @@
 /**
  * Idempotent seed for the m1 schema: demo rooms, seats on a floor plan and power outlets
  * (master data only, D-2). Reservations and seat statuses are business data, never seeded.
+ * A room is created only when no room has its code yet: from then on it belongs to its managers
+ * (TASK-014), so a later run never undoes their edits or brings back what they removed.
  *
  * Layout convention (REQ-M1-10): abstract grid, (0,0) top-left, seats on even coordinates two
  * units apart, outlets on the walls (FIXED, range 1) or in the middle of the room (RAIL,
  * larger range). Which seats count as powered is derived from the outlets at read time.
  */
 import { PrismaClient } from "../generated/prisma";
+import { hashScreenKey, randomToken } from "./check-in/check-in-code";
 import { SETTING_DEFAULTS } from "./settings/settings.service";
 
 const prisma = new PrismaClient();
@@ -95,41 +98,55 @@ export function seatPosition(index: number, columns: number): { x: number; y: nu
 }
 
 async function main(): Promise<void> {
-  let seats = 0;
-  let outlets = 0;
+  let created = 0;
   for (const spec of ROOMS) {
-    const { columns, rows, outlets: outletSeeds, ...room } = spec;
-    const saved = await prisma.room.upsert({
-      where: { code: room.code },
-      update: room,
-      create: room,
+    const { columns, rows, outlets, ...room } = spec;
+    const existing = await prisma.room.findUnique({ where: { code: room.code } });
+    if (existing) continue;
+    const seats = Array.from({ length: columns * rows }, (_, i) => ({
+      code: String(i + 1).padStart(2, "0"),
+      ...seatPosition(i + 1, columns),
+    }));
+    await prisma.room.create({
+      data: { ...room, seats: { create: seats }, outlets: { create: outlets } },
     });
-    for (let i = 1; i <= columns * rows; i += 1) {
-      const code = String(i).padStart(2, "0");
-      const position = seatPosition(i, columns);
-      await prisma.seat.upsert({
-        where: { roomId_code: { roomId: saved.id, code } },
-        update: position,
-        create: { roomId: saved.id, code, ...position },
-      });
-      seats += 1;
-    }
-    for (const outlet of outletSeeds) {
-      await prisma.powerOutlet.upsert({
-        where: { roomId_code: { roomId: saved.id, code: outlet.code } },
-        update: { kind: outlet.kind, x: outlet.x, y: outlet.y, range: outlet.range },
-        create: { roomId: saved.id, ...outlet },
-      });
-      outlets += 1;
-    }
+    created += 1;
   }
   for (const [key, value] of Object.entries(SETTING_DEFAULTS)) {
     // Create only: an administrator's change must survive the next deploy's seed run.
     await prisma.setting.upsert({ where: { key }, update: {}, create: { key, value } });
   }
+  const screens = await seedDemoScreens();
   console.info(
-    `seed: ${ROOMS.length} rooms, ${seats} seats, ${outlets} power outlets, ${Object.keys(SETTING_DEFAULTS).length} settings`,
+    `seed: ${created} of ${ROOMS.length} demo rooms created, ${Object.keys(SETTING_DEFAULTS).length} settings, ${screens} demo screens`,
   );
+}
+
+/**
+ * Demo classroom screens (REQ-M1-05) for local and test environments only, behind the same
+ * switch as the demo accounts and never in production: the link is
+ * /m1/screen/<roomId>#key=demo-screen-<room code>. Real screens come from `screen-link`, which
+ * prints a random key. Create only, so a screen replaced by hand keeps its key.
+ */
+async function seedDemoScreens(): Promise<number> {
+  if (process.env.SEED_DEMO_USERS !== "true" || process.env.NODE_ENV === "production") return 0;
+  let screens = 0;
+  for (const spec of ROOMS) {
+    // A manager may have renamed the demo room's code; then it is theirs and gets no demo screen.
+    const room = await prisma.room.findUnique({ where: { code: spec.code } });
+    if (!room) continue;
+    screens += 1;
+    await prisma.roomScreen.upsert({
+      where: { roomId: room.id },
+      update: {},
+      create: {
+        roomId: room.id,
+        keyHash: hashScreenKey(`demo-screen-${spec.code}`),
+        secret: randomToken(),
+      },
+    });
+  }
+  return screens;
 }
 
 main()

@@ -5,6 +5,7 @@ import { PlatformAuthModule } from "./auth/auth.module";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { PrismaService } from "./prisma/prisma.service";
+import { RolesModule } from "./roles/roles.module";
 import { UsersModule } from "./users/users.module";
 
 export const SERVICE_NAME = "platform";
@@ -28,6 +29,7 @@ export function createAppModule(options = authOptionsFromEnv()) {
       UsersModule,
       PlatformAuthModule,
       NotificationsModule,
+      RolesModule,
     ],
   })
   class AppModule {}

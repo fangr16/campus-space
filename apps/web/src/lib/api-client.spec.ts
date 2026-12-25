@@ -26,6 +26,21 @@ describe("createApiClient", () => {
     await expect(client.get("/api/m1/x", Item)).resolves.toEqual({ id: "a" });
   });
 
+  it("adds caller headers to a GET without dropping its own", async () => {
+    const fetchImpl = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      expect(headersOf(init)).toMatchObject({
+        "x-screen-key": "k",
+        accept: "application/json",
+        authorization: "Bearer tok",
+      });
+      return jsonResponse(200, { success: true, data: { id: "a" }, error: null });
+    });
+    const { client } = clientWith(fetchImpl as unknown as typeof fetch);
+    await expect(client.get("/api/m1/x", Item, { "x-screen-key": "k" })).resolves.toEqual({
+      id: "a",
+    });
+  });
+
   it("omits the authorization header when signed out", async () => {
     const fetchImpl = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
       expect(headersOf(init).authorization).toBeUndefined();
@@ -94,6 +109,20 @@ describe("createApiClient", () => {
     const { client } = clientWith(fetchImpl as unknown as typeof fetch);
     await client.post("/api/platform/auth/login", Item, { username: "a", password: "b" });
   });
+
+  it("puts a JSON body to the given path", async () => {
+    const fetchImpl = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      expect(String(url)).toBe("/api/m1/admin/rooms/r1");
+      expect(init?.method).toBe("PUT");
+      expect(headersOf(init)["content-type"]).toBe("application/json");
+      expect(init?.body).toBe(JSON.stringify({ version: 1 }));
+      return jsonResponse(200, { success: true, data: { id: "r1" }, error: null });
+    });
+    const { client } = clientWith(fetchImpl as unknown as typeof fetch);
+    await expect(client.put("/api/m1/admin/rooms/r1", Item, { version: 1 })).resolves.toEqual({
+      id: "r1",
+    });
+  });
 });
 
 describe("createApiClient edge cases", () => {
@@ -130,6 +159,25 @@ describe("createApiClient edge cases", () => {
     });
     await client.get("/api/m1/rooms", Item);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("createApiClient pages", () => {
+  it("returns the payload with the page meta, and refuses a page without it", async () => {
+    const meta = { total: 41, page: 3, pageSize: 20 };
+    const paged = clientWith(async () =>
+      jsonResponse(200, { success: true, data: { id: "a" }, error: null, meta }),
+    );
+    await expect(paged.client.getPage("/x?page=3", Item)).resolves.toEqual({
+      data: { id: "a" },
+      meta,
+    });
+    const bare = clientWith(async () =>
+      jsonResponse(200, { success: true, data: { id: "a" }, error: null }),
+    );
+    await expect(bare.client.getPage("/x", Item)).rejects.toMatchObject({
+      code: "VALIDATION_FAILED",
+    });
   });
 });
 

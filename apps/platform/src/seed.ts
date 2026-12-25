@@ -3,7 +3,7 @@
  * Safe to run on every deploy (`pnpm db:seed`); upserts never duplicate rows.
  * Business data (reservations, tickets) is never seeded here.
  */
-import { Role } from "@campus/contracts";
+import { PERMISSION_LABELS, Permission, Role } from "@campus/contracts";
 import { hash } from "bcryptjs";
 import { PrismaClient } from "../generated/prisma";
 
@@ -20,18 +20,36 @@ const ROLES: ReadonlyArray<{ code: Role; name: string; description: string }> = 
 
 const PERMISSIONS: ReadonlyArray<{ code: string; description: string; roles: Role[] }> = [
   {
-    code: "m1.room.manage",
-    description: "登记、注销自习室与座位",
+    code: Permission.M1_ROOM_MANAGE,
+    description: PERMISSION_LABELS[Permission.M1_ROOM_MANAGE],
     roles: [Role.ROOM_MANAGER, Role.ADMIN],
   },
-  { code: "m1.stats.read", description: "查看预约统计", roles: [Role.OPS_MANAGER, Role.ADMIN] },
+  {
+    code: Permission.M1_VIOLATION_VOID,
+    description: PERMISSION_LABELS[Permission.M1_VIOLATION_VOID],
+    roles: [Role.ROOM_MANAGER, Role.ADMIN],
+  },
+  {
+    code: Permission.M1_RULES_MANAGE,
+    description: PERMISSION_LABELS[Permission.M1_RULES_MANAGE],
+    roles: [Role.ADMIN],
+  },
+  {
+    code: Permission.M1_STATS_READ,
+    description: PERMISSION_LABELS[Permission.M1_STATS_READ],
+    roles: [Role.OPS_MANAGER, Role.ADMIN],
+  },
   { code: "m2.booking.approve", description: "审批整教室申请", roles: [Role.APPROVER, Role.ADMIN] },
   {
     code: "m3.ticket.dispatch",
     description: "派单与维修状态流转",
     roles: [Role.MAINTAINER, Role.ADMIN],
   },
-  { code: "platform.role.manage", description: "管理角色与权限", roles: [Role.ADMIN] },
+  {
+    code: Permission.ROLE_MANAGE,
+    description: PERMISSION_LABELS[Permission.ROLE_MANAGE],
+    roles: [Role.ADMIN],
+  },
 ];
 
 /** Demo accounts for local and test environments. Production seeds only roles and permissions. */
@@ -62,11 +80,15 @@ async function main(): Promise<void> {
   }
 
   for (const permission of PERMISSIONS) {
+    // Defaults are granted when a permission first appears; from then on administrators decide
+    // (TASK-040), so a later seed run never gives back what they took away.
+    const known = await prisma.permission.findUnique({ where: { code: permission.code } });
     const saved = await prisma.permission.upsert({
       where: { code: permission.code },
       update: { description: permission.description },
       create: { code: permission.code, description: permission.description },
     });
+    if (known) continue;
     for (const roleCode of permission.roles) {
       const role = await prisma.role.findUniqueOrThrow({ where: { code: roleCode } });
       await prisma.rolePermission.upsert({

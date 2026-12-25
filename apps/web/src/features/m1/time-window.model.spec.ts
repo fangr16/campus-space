@@ -2,21 +2,26 @@ import { describe, expect, it } from "vitest";
 import {
   ANY_HOURS,
   allowedSlots,
+  busiestStart,
   clampToRoom,
+  crowdedHour,
   defaultSlots,
   defaultWindow,
   describeDay,
   describeWindow,
   findOverlapping,
+  freeByStart,
   horizonRange,
   maxSlots,
+  openDuring,
+  openingRange,
   readWindow,
   sameWindow,
   windowRange,
   writeWindow,
 } from "./time-window.model";
 
-const settings = { maxHours: 4, slotMinutes: 60, timezone: "Asia/Shanghai" };
+const settings = { maxHours: 4, slotMinutes: 60, timezone: "Asia/Shanghai", bookAheadDays: 3 };
 const room = { openFrom: "07:00", openTo: "22:30" };
 const now = new Date("2026-11-10T01:30:00.000Z"); // Tue 09:30 Shanghai
 
@@ -64,9 +69,10 @@ describe("clampToRoom", () => {
   });
 
   it("moves a start before opening or in the past to the nearest offered start", () => {
+    // At 09:30 the 09:00 slot's check-in has closed, so 10:00 is the first start offered.
     expect(clampToRoom({ day: "2026-11-10", start: 8 * 60 }, room, settings, now)).toEqual({
       day: "2026-11-10",
-      start: 9 * 60,
+      start: 10 * 60,
     });
     expect(clampToRoom({ day: "2026-11-11", start: 5 * 60 }, room, settings, now)).toEqual({
       day: "2026-11-11",
@@ -164,5 +170,103 @@ describe("findOverlapping", () => {
     expect(
       findOverlapping([booked("2026-11-10T00:00:00.000Z", "2026-11-10T02:00:00.000Z")], range),
     ).toBeUndefined();
+  });
+});
+
+describe("openingRange", () => {
+  it("covers the room's opening hours on the chosen day, in UTC", () => {
+    expect(openingRange("2026-11-11", room, settings)).toEqual({
+      from: "2026-11-10T23:00:00.000Z",
+      to: "2026-11-11T14:30:00.000Z",
+    });
+  });
+});
+
+describe("freeByStart / busiestStart", () => {
+  const slot = (hour: number, free: number) => ({
+    from: new Date(Date.UTC(2026, 10, 11, hour - 8)).toISOString(),
+    to: new Date(Date.UTC(2026, 10, 11, hour - 7)).toISOString(),
+    free,
+  });
+
+  it("keys each slot's free count by its local start minute", () => {
+    const byStart = freeByStart([slot(9, 30), slot(10, 4)], "Asia/Shanghai");
+
+    expect([...byStart.entries()]).toEqual([
+      [9 * 60, 30],
+      [10 * 60, 4],
+    ]);
+  });
+
+  it("names the start with the fewest free seats, preferring the earliest on a tie", () => {
+    const byStart = freeByStart([slot(9, 30), slot(10, 4), slot(11, 4)], "Asia/Shanghai");
+
+    expect(busiestStart(byStart)).toEqual({ start: 10 * 60, free: 4 });
+  });
+
+  it("has no busiest start without data", () => {
+    expect(busiestStart(new Map())).toBeNull();
+  });
+});
+
+describe("openDuring", () => {
+  const hours = { openFrom: "07:00", openTo: "22:00" };
+  const range = (from: string, to: string) => ({ from, to });
+
+  it("is true when the window lies inside the opening hours", () => {
+    // 10:00-12:00 and 20:00-22:00 Shanghai.
+    expect(
+      openDuring(
+        hours,
+        range("2026-11-10T02:00:00.000Z", "2026-11-10T04:00:00.000Z"),
+        "Asia/Shanghai",
+      ),
+    ).toBe(true);
+    expect(
+      openDuring(
+        hours,
+        range("2026-11-10T12:00:00.000Z", "2026-11-10T14:00:00.000Z"),
+        "Asia/Shanghai",
+      ),
+    ).toBe(true);
+  });
+
+  it("is false when the room is closed for any part of the window", () => {
+    // 22:00-23:00 and 06:00-08:00 Shanghai.
+    expect(
+      openDuring(
+        hours,
+        range("2026-11-10T14:00:00.000Z", "2026-11-10T15:00:00.000Z"),
+        "Asia/Shanghai",
+      ),
+    ).toBe(false);
+    expect(
+      openDuring(
+        hours,
+        range("2026-11-09T22:00:00.000Z", "2026-11-10T00:00:00.000Z"),
+        "Asia/Shanghai",
+      ),
+    ).toBe(false);
+  });
+
+  it("reads an end at midnight as 24:00 of the same day", () => {
+    const allDay = { openFrom: "00:00", openTo: "24:00" };
+    expect(
+      openDuring(
+        allDay,
+        range("2026-11-10T15:00:00.000Z", "2026-11-10T16:00:00.000Z"),
+        "Asia/Shanghai",
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("crowdedHour", () => {
+  it("points out the busiest hour only when half the seats or fewer are free there", () => {
+    expect(crowdedHour({ start: 600, free: 20 }, 40)).toEqual({ start: 600, free: 20 });
+    expect(crowdedHour({ start: 600, free: 21 }, 40)).toBeNull();
+    expect(crowdedHour({ start: 600, free: 39 }, 40)).toBeNull();
+    expect(crowdedHour(null, 40)).toBeNull();
+    expect(crowdedHour({ start: 600, free: 0 }, undefined)).toBeNull();
   });
 });

@@ -4,7 +4,8 @@
 
 | 目录 | 内容 | 对应任务书考核点 |
 |---|---|---|
-| [`requirements/`](requirements/) | 需求基线（REQ-ID → 验收标准 → 实现 → 验证）、跨模块集成点、未完成项清单 | 需求基线明确且可追踪 |
+| [`requirements/`](requirements/) | 需求基线（REQ-ID → 验收标准 → 实现 → 验证）、跨模块集成点、未完成项清单；业务需求"每条一个文件"的格式与流程见其 [README](requirements/README.md) | 需求基线明确且可追踪 |
+| [`product/`](product/) | 每个角色的使用场景和流程（[roles-and-flows](product/roles-and-flows.md)），页面怎么切换 | 需求与设计的一致性 |
 | [`adr/`](adr/) | 决策记录，按 proposed / implemented / rejected 生命周期组织，必含备选方案 | 架构与决策、公共层归属决策记录 |
 | [`ai/`](ai/) | 人机协作方式、任务委派模板、AI 代码质量隐患清单、MR 模板 | 规则供给、任务委派、质量保证 |
 | [`quality/`](quality/) | 测试策略、变异测试与破坏实验记录 | 测试必须确实验证了行为 |

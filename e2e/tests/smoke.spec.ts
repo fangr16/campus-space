@@ -25,6 +25,10 @@ test.describe("campus-space smoke", () => {
   }) => {
     await login(page, STUDENT.username, STUDENT.password);
 
+    // The workbench comes first (REQ-M1-14); finding a seat is one click from it.
+    await expect(page.locator(".wb-head__title")).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe("/");
+    await page.getByRole("link", { name: "去找座位" }).click();
     await expect(page).toHaveURL(/\/m1\/rooms/);
     await expect(page.getByRole("heading", { level: 1, name: "自习室" })).toBeVisible();
     const lib = page.locator('[data-room-code="LIB-301"]');
@@ -70,16 +74,50 @@ test.describe("campus-space smoke", () => {
     }
   });
 
-  test("M2 placeholder states requirements and M3 renders its workspace", async ({ page }) => {
+  test("M2 tells a student its pages are not theirs and M3 renders its workspace", async ({
+    page,
+  }) => {
     await login(page, STUDENT.username, STUDENT.password);
     const nav = page.getByRole("navigation", { name: "模块导航" });
+    // M2's own pages replaced the placeholder (TASK-025); a student may not apply.
     await nav.getByRole("link", { name: /整教室预约/ }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "整教室预约与审批" })).toBeVisible();
-    await expect(page.getByText("REQ-M2-03")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "我的申请" })).toBeVisible();
+    await expect(page.getByRole("alert")).toContainText("当前账号无权查看整教室申请");
     await nav.getByRole("link", { name: /报修工单/ }).click();
     await expect(page.getByRole("heading", { level: 1, name: "物业报修工单" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "故障上报" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "我的工单" })).toBeVisible();
+  });
+
+  test("a page that crashes while drawing says so and offers a reload (TASK-084)", async ({
+    page,
+  }) => {
+    // A switch in sessionStorage makes date formatting throw, as a bug in a page would.
+    await page.addInitScript(() => {
+      const Real = Intl.DateTimeFormat;
+      const Broken = function (this: unknown, ...args: ConstructorParameters<typeof Real>) {
+        if (sessionStorage.getItem("e2e-crash") === "1") throw new Error("simulated page bug");
+        return new Real(...args);
+      } as unknown as typeof Intl.DateTimeFormat;
+      Broken.supportedLocalesOf = Real.supportedLocalesOf;
+      Intl.DateTimeFormat = Broken;
+    });
+    await login(page, STUDENT.username, STUDENT.password);
+    await expect(page.locator(".wb-head__title")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "页面出错了" })).toHaveCount(0);
+
+    // Moving to another page inside the app, so only that page's drawing fails.
+    await page.evaluate(() => sessionStorage.setItem("e2e-crash", "1"));
+    await page
+      .locator('[data-card="nextReservation"]')
+      .getByRole("link", { name: "我的预约" })
+      .click();
+    await expect(page.getByRole("heading", { level: 1, name: "页面出错了" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "回到首页" })).toBeVisible();
+
+    await page.evaluate(() => sessionStorage.removeItem("e2e-crash"));
+    await page.getByRole("button", { name: "刷新" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "我的预约" })).toBeVisible();
   });
 
   test("signing out returns to the login page and protects routes", async ({ page }) => {

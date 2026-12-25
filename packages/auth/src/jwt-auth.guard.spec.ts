@@ -64,10 +64,17 @@ describe("JwtAuthGuard", () => {
     await expect(guard.canActivate(ctx)).rejects.toThrow("invalid or expired token");
   });
 
-  it("rejects a well-signed token whose payload has an unknown role", async () => {
-    const token = await jwt.signAsync({ ...payload, roles: ["superuser"] });
+  it("rejects a well-signed token whose payload has a malformed role code", async () => {
+    const token = await jwt.signAsync({ ...payload, roles: ["Super User"] });
     const { ctx } = contextFor({ authorization: `Bearer ${token}` });
     await expect(guard.canActivate(ctx)).rejects.toThrow("token payload is not recognized");
+  });
+
+  it("accepts a role an administrator created, which built-in role checks then ignore", async () => {
+    const token = await jwt.signAsync({ ...payload, roles: ["librarian"] });
+    const { ctx, request } = contextFor({ authorization: `Bearer ${token}` });
+    await expect(guard.canActivate(ctx)).resolves.toBe(true);
+    expect(request.user?.roles).toEqual(["librarian"]);
   });
 
   it("accepts the internal token on @Internal routes and flags the request", async () => {

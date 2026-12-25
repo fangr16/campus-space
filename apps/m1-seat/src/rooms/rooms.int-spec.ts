@@ -330,6 +330,37 @@ describe("GET /api/m1/rooms/:id/seats", () => {
       expect(cs.freeSeatCount).toBe(1);
     });
 
+    it("counts free seats in every hour of a day for the time bar (REQ-M1-13)", async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/api/m1/rooms/${libRoomId}/occupancy`)
+        .query({ from: "2030-01-10T00:00:00.000Z", to: "2030-01-10T04:00:00.000Z" })
+        .set("authorization", `Bearer ${token([Role.STUDENT], null)}`)
+        .expect(200);
+      // 02 is blocked until 03:00; 01 and 04 are taken 02:00–04:00; 06 from 03:00.
+      expect(res.body.data).toEqual({
+        roomId: libRoomId,
+        seatCount: 5,
+        slots: [
+          { from: "2030-01-10T00:00:00.000Z", to: "2030-01-10T01:00:00.000Z", free: 4 },
+          { from: "2030-01-10T01:00:00.000Z", to: "2030-01-10T02:00:00.000Z", free: 4 },
+          { from: "2030-01-10T02:00:00.000Z", to: "2030-01-10T03:00:00.000Z", free: 2 },
+          { from: "2030-01-10T03:00:00.000Z", to: "2030-01-10T04:00:00.000Z", free: 2 },
+        ],
+      });
+    });
+
+    it("hides another department's room and requires both bounds on the occupancy query", async () => {
+      await request(app.getHttpServer())
+        .get(`/api/m1/rooms/${csRoomId}/occupancy?${windowQuery}`)
+        .set("authorization", `Bearer ${token([Role.STUDENT], "EE")}`)
+        .expect(404);
+      const half = await request(app.getHttpServer())
+        .get(`/api/m1/rooms/${libRoomId}/occupancy?from=${WINDOW.from.toISOString()}`)
+        .set("authorization", `Bearer ${token([Role.STUDENT], null)}`)
+        .expect(400);
+      expect(half.body.error.code).toBe("VALIDATION_FAILED");
+    });
+
     it("rejects a half window or an inverted one with VALIDATION_FAILED", async () => {
       const half = await request(app.getHttpServer())
         .get(`/api/m1/rooms/${libRoomId}/seats?from=${WINDOW.from.toISOString()}`)
@@ -358,5 +389,93 @@ describe("GET /api/m1/rooms/:id/seats", () => {
       .set("authorization", `Bearer ${token([Role.STUDENT], "EE")}`)
       .expect(404);
     expect(res.body.error.code).toBe("NOT_FOUND");
+  });
+});
+
+describe("pages of the room list (TASK-016)", () => {
+  const BUILDING = "分页测试楼";
+  const codes = (res: { body: { data: { code: string }[] } }) => res.body.data.map((r) => r.code);
+  const list = (query: string, departmentId: string | null = "CS") =>
+    request(app.getHttpServer())
+      .get(`/api/m1/rooms?building=${encodeURIComponent(BUILDING)}${query}`)
+      .set("authorization", `Bearer ${token([Role.STUDENT], departmentId)}`);
+
+  beforeAll(async () => {
+    const prisma = app.get(PrismaService);
+    const room = (code: string, departmentId: string | null = null) => ({
+      code,
+      name: `分页 ${code}`,
+      building: BUILDING,
+      floor: 1,
+      openFrom: "08:00",
+      openTo: "22:00",
+      departmentId,
+    });
+    await prisma.room.createMany({
+      data: [
+        ...Array.from({ length: 25 }, (_, i) => room(`PG-${String(i + 1).padStart(2, "0")}`)),
+        room("PG-EE1", "EE"),
+        room("PG-EE2", "EE"),
+        { ...room("PG-OLD"), isActive: false },
+      ],
+    });
+  });
+
+  afterAll(async () => {
+    await app.get(PrismaService).room.deleteMany({ where: { building: BUILDING } });
+  });
+
+  it("gives 20 rooms a page by building and code, with the total in meta", async () => {
+    const first = await list("").expect(200);
+    expect(codes(first)).toHaveLength(20);
+    expect(codes(first)[0]).toBe("PG-01");
+    expect(codes(first)[19]).toBe("PG-20");
+    expect(first.body.meta).toEqual({ total: 25, page: 1, pageSize: 20 });
+
+    const second = await list("&page=2").expect(200);
+    expect(codes(second)).toEqual(["PG-21", "PG-22", "PG-23", "PG-24", "PG-25"]);
+    expect(second.body.meta).toEqual({ total: 25, page: 2, pageSize: 20 });
+
+    const beyond = await list("&page=3").expect(200);
+    expect(beyond.body).toMatchObject({ data: [], meta: { total: 25, page: 3 } });
+  });
+
+  it("counts only the rooms the caller may use", async () => {
+    const ee = await list("&pageSize=50", "EE").expect(200);
+    expect(ee.body.meta.total).toBe(27);
+    expect(codes(ee)).toContain("PG-EE1");
+    expect(codes(ee)).not.toContain("PG-OLD");
+    const cs = await list("&pageSize=50").expect(200);
+    expect(cs.body.meta.total).toBe(25);
+    expect(codes(cs)).not.toContain("PG-EE1");
+  });
+
+  it("refuses a page size of 0 or over 100, and a page below 1 or past 10000", async () => {
+    for (const query of [
+      "&pageSize=0",
+      "&pageSize=101",
+      "&page=0",
+      "&page=x",
+      "&page=99999999999",
+    ]) {
+      const res = await list(query).expect(400);
+      expect(res.body.error.code).toBe("VALIDATION_FAILED");
+    }
+  });
+
+  it("lists every building the caller may use, whatever the page", async () => {
+    const asCs = await request(app.getHttpServer())
+      .get("/api/m1/rooms/buildings")
+      .set("authorization", `Bearer ${token([Role.STUDENT], "CS")}`)
+      .expect(200);
+    expect(asCs.body.data).toEqual(expect.arrayContaining([BUILDING, "图书馆", "逸夫楼"]));
+    expect(asCs.body.data).not.toContain("旧楼");
+    const asEe = await request(app.getHttpServer())
+      .get("/api/m1/rooms/buildings")
+      .set("authorization", `Bearer ${token([Role.STUDENT], "EE")}`)
+      .expect(200);
+    // CS-304 is the only room in 逸夫楼 and belongs to CS.
+    expect(asEe.body.data).not.toContain("逸夫楼");
+    expect(asEe.body.data).toEqual(expect.arrayContaining([BUILDING, "图书馆"]));
   });
 });

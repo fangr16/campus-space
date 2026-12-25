@@ -16,7 +16,9 @@
     "db:migrate": "node ../../scripts/with-env.mjs prisma migrate deploy",
     "db:migrate:dev": "node ../../scripts/with-env.mjs prisma migrate dev",
     "db:seed": "node ../../scripts/with-env.mjs tsx src/seed.ts",
-    "db:seed:prod": "node dist/seed.js"
+    "db:seed:prod": "node dist/seed.js",
+    "screen-link": "node ../../scripts/with-env.mjs tsx src/screen-link.ts",
+    "screen-link:prod": "node dist/screen-link.js"
   },
   "dependencies": {
     "@campus/auth": "workspace:*",

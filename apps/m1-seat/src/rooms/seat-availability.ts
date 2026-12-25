@@ -65,7 +65,9 @@ export function availabilityFor(
     }
     const state = stateOf(status, mineReservationIds);
     if (!best || rank(state) > rank(best.state)) {
-      best = { state, source: status.source, refId: status.refId, until: status.to.toISOString() };
+      // Another student's reservation id or an M2/M3 id is none of the caller's business.
+      const refId = state === SeatAvailabilityState.MINE ? { refId: status.refId } : {};
+      best = { state, source: status.source, ...refId, until: status.to.toISOString() };
     }
   }
   if (best) return best;

@@ -8,7 +8,14 @@ export const SETTING_DEFAULTS: Readonly<Record<SettingKey, string>> = {
   [SettingKey.RESERVATION_MAX_HOURS]: "4",
   [SettingKey.RESERVATION_SLOT_MINUTES]: "60",
   [SettingKey.ROOM_TIMEZONE]: "Asia/Shanghai",
+  [SettingKey.RESERVATION_BOOK_AHEAD_DAYS]: "3",
+  [SettingKey.RESERVATION_MAX_UPCOMING]: "3",
 };
+
+function integerBetween(value: string, min: number, max: number): boolean {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= min && n <= max;
+}
 
 const KNOWN_KEYS = new Set<string>(Object.values(SettingKey));
 
@@ -16,12 +23,12 @@ const KNOWN_KEYS = new Set<string>(Object.values(SettingKey));
 export function validateSetting(key: string, value: string): string | null {
   if (!KNOWN_KEYS.has(key)) return `unknown setting ${key}`;
   switch (key) {
-    case SettingKey.RESERVATION_MAX_HOURS: {
-      const n = Number(value);
-      return Number.isInteger(n) && n >= 1 && n <= 12
-        ? null
-        : "maxHours must be an integer from 1 to 12";
-    }
+    case SettingKey.RESERVATION_MAX_HOURS:
+      return integerBetween(value, 1, 12) ? null : "maxHours must be an integer from 1 to 12";
+    case SettingKey.RESERVATION_BOOK_AHEAD_DAYS:
+      return integerBetween(value, 1, 14) ? null : "bookAheadDays must be an integer from 1 to 14";
+    case SettingKey.RESERVATION_MAX_UPCOMING:
+      return integerBetween(value, 1, 10) ? null : "maxUpcoming must be an integer from 1 to 10";
     case SettingKey.RESERVATION_SLOT_MINUTES:
       return value === "30" || value === "60" ? null : "slotMinutes must be 30 or 60";
     case SettingKey.ROOM_TIMEZONE:
@@ -45,6 +52,8 @@ export function parseReservationSettings(
     maxHours: Number(get(SettingKey.RESERVATION_MAX_HOURS)),
     slotMinutes: Number(get(SettingKey.RESERVATION_SLOT_MINUTES)),
     timezone: get(SettingKey.ROOM_TIMEZONE),
+    bookAheadDays: Number(get(SettingKey.RESERVATION_BOOK_AHEAD_DAYS)),
+    maxUpcoming: Number(get(SettingKey.RESERVATION_MAX_UPCOMING)),
   };
 }
 

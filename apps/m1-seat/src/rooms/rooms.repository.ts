@@ -5,16 +5,29 @@ import { PrismaService } from "../prisma/prisma.service";
 import type { RoomVisibility } from "./room-visibility";
 import type { OverlappingStatus, TimeRange } from "./seat-availability";
 
+/** Active rooms open to the whole campus or to one of the caller's departments (REQ-M1-02). */
+function visibleRooms(visibility: RoomVisibility): Prisma.RoomWhereInput {
+  const where: Prisma.RoomWhereInput = { isActive: true };
+  if (!visibility.all) {
+    where.OR = [{ departmentId: null }, { departmentId: { in: visibility.departmentIds } }];
+  }
+  return where;
+}
+
 /** Data access for rooms, seats and outlets. Returns contract DTOs, never Prisma rows. */
 @Injectable()
 export class RoomsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findRooms(visibility: RoomVisibility, query: RoomQuery): Promise<RoomDto[]> {
-    const where: Prisma.RoomWhereInput = { isActive: true };
-    if (!visibility.all) {
-      where.OR = [{ departmentId: null }, { departmentId: { in: visibility.departmentIds } }];
-    }
+  /**
+   * One page of the active rooms the caller may see, by building and code, and how many match
+   * in all. Count and page come from one transaction so they agree.
+   */
+  async findRooms(
+    visibility: RoomVisibility,
+    query: RoomQuery,
+  ): Promise<{ rooms: RoomDto[]; total: number }> {
+    const where = visibleRooms(visibility);
     if (query.building) where.building = query.building;
     if (query.keyword) {
       where.AND = [
@@ -26,12 +39,27 @@ export class RoomsRepository {
         },
       ];
     }
+    const [total, rows] = await this.prisma.$transaction([
+      this.prisma.room.count({ where }),
+      this.prisma.room.findMany({
+        where,
+        orderBy: [{ building: "asc" }, { code: "asc" }],
+        include: { _count: { select: { seats: { where: { isActive: true } } } } },
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+      }),
+    ]);
+    return { rooms: rows.map(toRoomDto), total };
+  }
+
+  /** Buildings of the active rooms the caller may see, in Chinese collation order. */
+  async findBuildings(visibility: RoomVisibility): Promise<string[]> {
     const rows = await this.prisma.room.findMany({
-      where,
-      orderBy: [{ building: "asc" }, { code: "asc" }],
-      include: { _count: { select: { seats: { where: { isActive: true } } } } },
+      where: visibleRooms(visibility),
+      distinct: ["building"],
+      select: { building: true },
     });
-    return rows.map(toRoomDto);
+    return rows.map((r) => r.building).sort((a, b) => a.localeCompare(b, "zh-CN"));
   }
 
   async findRoomById(id: string): Promise<RoomDto | null> {

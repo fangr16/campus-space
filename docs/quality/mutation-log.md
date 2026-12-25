@@ -142,3 +142,27 @@ Stryker 报告留在各包的 `reports/mutation/`，不纳入版本管理。
 
 - M2 的审批状态机与输入校验已被测试充分覆盖；service 异常映射与 HTTP 适配器异常路径的存活变异体列入下一轮补强（不阻塞交付）。
 - REQ-X-02 端到端联调待 TASK-015（M1 block/release）完成后补演示脚本，见 `docs/requirements/not-done.md`。
+
+## 2026-12-24 · M1 这一期（TASK-011 至 TASK-084）提交前
+
+命令：`pnpm --filter @campus/m1-seat mutation`、`pnpm --filter @campus/contracts mutation`、`pnpm --filter @campus/platform mutation`、`pnpm --filter @campus/auth mutation`。
+
+先跑一轮，按存活和无覆盖补测试，再对改了测试的三个包重跑。表里"杀死 / 存活 / 无覆盖"是重跑后的数字。
+
+| 包 | 杀死 / 存活 / 无覆盖 | 得分（补测试前 → 后） | 说明 |
+|---|---|---|---|
+| M1 | 1251 / 185 / 65 | 82.61% → **83.34%**（覆盖 87.12%） | 补了 `admin-violations.service.ts`（0% → 100%，原来只靠数据库测试）、权限客户端在没配置地址和失败状态码时不去问、权限检查遇到其他错误不当成 503、单间统计按这一间查、翻页参数只给一半时从最新开始。无覆盖主要是 `screen-link.ts`（命令行脚本，24 个）和 `settings.service.ts` 的校验分支（数据库测试覆盖）。存活多为报错文案；`stats-rules.ts` 的 `bar && slot`、`to > from` 两处是等价变异（改了结果不变）。 |
+| contracts | 225 / 32 / 3 | 72.92% → **86.54%** | 新增 `roles.spec.ts`（`roles.ts` 0% → 100%）；`squaredDistance`、`isCoveredBy` 从 M1 搬过来后一直没有契约测试，补上。存活集中在时间窗口和统计日期范围的报错文案、报错字段路径。 |
+| platform | 151 / 14 / 1 | 83.73% → **90.96%** | 新增 `role-manager.guard.spec.ts`（0% → 83.3%）；`roles.service.ts` 补了"其他数据库错误原样抛出"、"内置角色只改说明也拒绝"。剩下的是报错文案。 |
+| auth | 127 / 11 / 1 | **91.37%**（没改测试，没重跑） | 和上次一样，存活在错误信息和 `trim()`。 |
+
+### 这一期的人工破坏实验（详见各 ADR 的"验证"）
+
+| 任务 | 破坏 | 结果 |
+|---|---|---|
+| TASK-083 | 违约作废当成没作废 / 按 UTC 切天 / 去掉"看运营统计"权限检查 / 利用率算上停用座位 | 都被 `stats.int-spec.ts` 抓到 |
+| TASK-083 | 钟点图查询不再去掉取消的预约 | 没失败：汇总时也会去掉，两层把关，结果不变 |
+| TASK-016 | 翻页不管同一时刻开始的预约 | `reservations.int-spec.ts` 失败 |
+| TASK-016 | 总数不按院系过滤 | `rooms.int-spec.ts` 2 个失败 |
+| TASK-084 | 去掉页面出错兜底 | `smoke.spec.ts` 出错测试失败（白屏） |
+| TASK-084 | M2 借用测试跑在没有写回代码的老 M2 上 | 失败在"座位应为整间借用"一步 |
