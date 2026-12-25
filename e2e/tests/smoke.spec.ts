@@ -74,12 +74,15 @@ test.describe("campus-space smoke", () => {
     }
   });
 
-  test("M2 placeholder states requirements and M3 renders its workspace", async ({ page }) => {
+  test("M2 tells a student its pages are not theirs and M3 renders its workspace", async ({
+    page,
+  }) => {
     await login(page, STUDENT.username, STUDENT.password);
     const nav = page.getByRole("navigation", { name: "模块导航" });
+    // M2's own pages replaced the placeholder (TASK-025); a student may not apply.
     await nav.getByRole("link", { name: /整教室预约/ }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "整教室预约与审批" })).toBeVisible();
-    await expect(page.getByText("REQ-M2-03")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "我的申请" })).toBeVisible();
+    await expect(page.getByRole("alert")).toContainText("当前账号无权查看整教室申请");
     await nav.getByRole("link", { name: /报修工单/ }).click();
     await expect(page.getByRole("heading", { level: 1, name: "物业报修工单" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "故障上报" })).toBeVisible();
