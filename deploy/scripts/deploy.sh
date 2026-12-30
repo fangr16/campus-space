@@ -4,8 +4,9 @@
 # APP_DIR holds the environment's .env (REGISTRY, HTTP_PORT, COMPOSE_PROJECT_NAME, secrets; see
 # init-env.sh) and its release history. Every attempt is written to releases.log as
 # "<utc-time> <tag> start|ok|failed", and the tag that is actually serving traffic is kept in
-# .current-tag so rollback.sh never picks the version that just failed. The caller must be logged
-# in to REGISTRY. COMPOSE_FILE defaults to the deploy stack next to this script.
+# .current-tag so rollback.sh never picks the version that just failed. A private REGISTRY needs a
+# docker login first; the public ghcr.io images do not. COMPOSE_FILE defaults to the deploy stack
+# next to this script.
 set -euo pipefail
 
 TAG="${1:?usage: deploy.sh <image-tag>}"

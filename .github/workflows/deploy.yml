@@ -29,7 +29,6 @@ on:
 
 permissions:
   contents: read
-  packages: read
 
 jobs:
   deploy:
@@ -51,10 +50,8 @@ jobs:
       TAG: ${{ inputs.tag }}
     steps:
       - uses: actions/checkout@v4
-      - name: Log in to ghcr.io
-        env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: $env:TOKEN | docker login ghcr.io -u $env:GITHUB_ACTOR --password-stdin
+      # The images on ghcr.io are public (they inherit the repository's visibility), so pulling
+      # needs no login and no token reaches this computer.
       - name: deploy/scripts/deploy.sh
         run: |
           $env:APP_DIR = "$env:USERPROFILE/campus-space-envs/$env:ENV_NAME"
