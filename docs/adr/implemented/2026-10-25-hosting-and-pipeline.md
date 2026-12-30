@@ -4,6 +4,8 @@ Status: implemented
 Date: 2026-10-25
 Related: L0 课程介绍（要求使用华为云码道托管、流水线、发布）；任务书 §三"交付流水线"
 
+> 2026-12-30：组长决定改用 GitHub 托管和 GitHub Actions，部署到组长电脑上的自托管执行器，见 [ADR-0033](../proposed/2026-12-30-github-actions-delivery.md)。ADR-0033 落地后，本决定作废；"保护 main、流水线门禁"也改为只显示结果、不阻止合并（组长选择）。
+
 ## 问题
 
 课程要求使用华为云 CodeArts 托管代码并部署到本组的 2 台 ECS。组员习惯 GitHub 的 PR 体验，部分 AI 工具对 GitHub 集成更好。需要决定是否双平台并行。
