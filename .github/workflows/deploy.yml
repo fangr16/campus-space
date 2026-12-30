@@ -1,0 +1,62 @@
+# Deploys one environment on the team lead's Windows computer (ADR-0033, TASK-051).
+#   test        port 8081, deployed automatically after every push to main (release.yml)
+#   production  port 8080, deployed for v* tags after approval on the "production" environment
+# Run it by hand to roll back: pick the environment and an older image tag. It runs only on the
+# self-hosted runner labelled campus-deploy, which is started for demos and recordings; pull
+# requests never reach it. Settings and secrets live on that computer in
+# %USERPROFILE%\campus-space-envs\<environment>\.env (deploy/scripts/init-env.sh).
+name: Deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment
+        type: choice
+        options: [test, production]
+      tag:
+        description: Image tag (a version such as v0.1.0, or a 7-character commit sha)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  deploy:
+    name: deploy ${{ inputs.tag }} to ${{ inputs.environment }}
+    runs-on: [self-hosted, campus-deploy]
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ inputs.environment == 'production' && 'http://localhost:8080' || 'http://localhost:8081' }}
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    timeout-minutes: 20
+    # Windows PowerShell starts Git for Windows' bash explicitly, so WSL's bash.exe is never used.
+    defaults:
+      run:
+        shell: powershell
+    env:
+      ENV_NAME: ${{ inputs.environment }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log in to ghcr.io
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: $env:TOKEN | docker login ghcr.io -u $env:GITHUB_ACTOR --password-stdin
+      - name: deploy/scripts/deploy.sh
+        run: |
+          $env:APP_DIR = "$env:USERPROFILE/campus-space-envs/$env:ENV_NAME"
+          & "$env:ProgramFiles\Git\bin\bash.exe" deploy/scripts/deploy.sh $env:TAG
+          exit $LASTEXITCODE
