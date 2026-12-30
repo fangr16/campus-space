@@ -30,9 +30,15 @@ for s in "${services[@]}"; do
 done
 curl -fsS "${BASE}/" | grep -q "<title>" || { echo "smoke: web index missing"; exit 1; }
 
+# Quotes a value as a JSON string, escaping backslashes and double quotes.
+json_string() {
+  local v="${1//\\/\\\\}"
+  printf '"%s"' "${v//\"/\\\"}"
+}
+
 if [[ -n "${SMOKE_USER:-}" ]]; then
-  login="$(curl -fsS -H 'Content-Type: application/json' \
-    -d "{\"username\":\"${SMOKE_USER}\",\"password\":\"${SMOKE_PASSWORD:?SMOKE_PASSWORD is required with SMOKE_USER}\"}" \
+  credentials="{\"username\":$(json_string "${SMOKE_USER}"),\"password\":$(json_string "${SMOKE_PASSWORD:?SMOKE_PASSWORD is required with SMOKE_USER}")}"
+  login="$(curl -fsS -H 'Content-Type: application/json' -d "${credentials}" \
     "${BASE}/api/platform/auth/login")" || { echo "smoke: ${SMOKE_USER} cannot sign in"; exit 1; }
   token="$(printf '%s' "${login}" | sed -n 's/.*"accessToken":"\([^"]*\)".*/\1/p')"
   [[ -n "${token}" ]] || { echo "smoke: login returned no token"; exit 1; }
