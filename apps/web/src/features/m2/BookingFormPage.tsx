@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App as AntApp, Button, Form, Input, InputNumber, Select } from "antd";
 import { useNavigate } from "react-router";
 import { useSession } from "../../lib/app-context";
+import { useMyPermissions } from "../../lib/useMyPermissions";
 import { fetchRooms } from "../m1/api";
 import { type BookingInput, submitBooking } from "./api";
 import { BookingHeading } from "./BookingsPage";
@@ -13,7 +14,8 @@ export function BookingFormPage() {
   const navigate = useNavigate();
   const user = useSession()?.user;
   const userId = user?.sub;
-  const allowed = canSubmit(user?.roles ?? []);
+  const mine = useMyPermissions();
+  const allowed = canSubmit(mine.permissions);
   const rooms = useQuery({
     queryKey: ["m1", "booking-room-options", userId],
     queryFn: () => fetchRooms({}),
@@ -28,7 +30,7 @@ export function BookingFormPage() {
     },
     onError: (error) => message.error(bookingError(error)),
   });
-  if (!allowed)
+  if (mine.ready && !allowed)
     return (
       <section>
         <BookingHeading title="新建申请" />

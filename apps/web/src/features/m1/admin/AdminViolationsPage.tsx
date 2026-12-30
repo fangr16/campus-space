@@ -4,13 +4,13 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { App as AntApp, Button, Input, Modal, Select, Table } from "antd";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
+import { useMyPermissions } from "../../../lib/useMyPermissions";
 import { fetchSettings } from "../api";
 import { LoadError } from "../LoadError";
 import { formatWindow, parseFormSettings } from "../reservation.model";
 import { AdminFrame } from "./AdminFrame";
-import { describeAdminError, formatMoment } from "./admin.model";
+import { describeAdminError, formatMoment, VIOLATION_READERS } from "./admin.model";
 import { adminKeys, fetchAdminRooms, fetchViolations, voidViolations } from "./admin-api";
-import { useMyPermissions } from "./useMyPermissions";
 import {
   readViolationQuery,
   studentLabel,
@@ -27,7 +27,9 @@ import {
 export function AdminViolationsPage() {
   const queryClient = useQueryClient();
   const { message } = AntApp.useApp();
-  const allowed = useMyPermissions().has(Permission.M1_VIOLATION_VOID);
+  const mine = useMyPermissions();
+  const allowed = mine.hasAny(VIOLATION_READERS);
+  const canVoid = mine.has(Permission.M1_VIOLATION_VOID);
   const [params, setParams] = useSearchParams();
   const query = readViolationQuery(params);
   const [chosen, setChosen] = useState<string[]>([]);
@@ -65,7 +67,7 @@ export function AdminViolationsPage() {
   return (
     <AdminFrame
       title="违约记录"
-      need={Permission.M1_VIOLATION_VOID}
+      need={VIOLATION_READERS}
       lede="学生开始后 15 分钟没签到会被记一次违约。不是学生的原因（比如签到屏幕坏了）可以作废。"
     >
       <section className="m1-card admin-card violations">
@@ -94,15 +96,17 @@ export function AdminViolationsPage() {
             aria-label="按学生筛选"
             className="violations__student"
           />
-          <Button
-            type="primary"
-            danger
-            disabled={chosen.length === 0}
-            onClick={() => setAsking(true)}
-            data-testid="void-chosen"
-          >
-            作废所选{chosen.length > 0 ? `（${chosen.length} 条）` : ""}
-          </Button>
+          {canVoid ? (
+            <Button
+              type="primary"
+              danger
+              disabled={chosen.length === 0}
+              onClick={() => setAsking(true)}
+              data-testid="void-chosen"
+            >
+              作废所选{chosen.length > 0 ? `（${chosen.length} 条）` : ""}
+            </Button>
+          ) : null}
         </div>
         <p className="violations__note">
           最多列出最近 {MAX_VIOLATIONS_LISTED} 条。按日期找的是那天开始的预约。
@@ -128,14 +132,18 @@ export function AdminViolationsPage() {
             pagination={{ pageSize: 20, hideOnSinglePage: true, showSizeChanger: false }}
             scroll={{ x: 760 }}
             locale={{ emptyText: "没有符合条件的违约记录" }}
-            rowSelection={{
-              selectedRowKeys: chosen,
-              onChange: (keys) => setChosen(keys.map(String)),
-              getCheckboxProps: (row) => ({
-                disabled: row.voided !== null,
-                "aria-label": `选择 ${studentLabel(row)} 的违约`,
-              }),
-            }}
+            rowSelection={
+              canVoid
+                ? {
+                    selectedRowKeys: chosen,
+                    onChange: (keys) => setChosen(keys.map(String)),
+                    getCheckboxProps: (row) => ({
+                      disabled: row.voided !== null,
+                      "aria-label": `选择 ${studentLabel(row)} 的违约`,
+                    }),
+                  }
+                : undefined
+            }
             columns={[
               {
                 title: "预约时间",

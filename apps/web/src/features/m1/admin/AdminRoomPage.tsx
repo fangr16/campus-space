@@ -4,6 +4,7 @@ import { App as AntApp, Button, Modal, Popconfirm, Tooltip } from "antd";
 import { type ReactElement, useCallback, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ApiClientError } from "../../../lib/api-client";
+import { useMyPermissions } from "../../../lib/useMyPermissions";
 import { fetchSettings } from "../api";
 import { LoadError } from "../LoadError";
 import { parseFormSettings } from "../reservation.model";
@@ -13,6 +14,7 @@ import {
   describeChange,
   hoursChanged,
   isStale,
+  ROOM_READERS,
   type RoomFormValues,
   suggestions,
   toFormValues,
@@ -30,7 +32,6 @@ import {
 import { LayoutEditor } from "./LayoutEditor";
 import { RoomForm } from "./RoomForm";
 import { ScreenDialog } from "./ScreenDialog";
-import { useMyPermissions } from "./useMyPermissions";
 
 const HOLD = "先保存或放弃平面图的改动";
 
@@ -43,7 +44,12 @@ export function AdminRoomPage() {
   const { id = "" } = useParams();
   const queryClient = useQueryClient();
   const { message, modal } = AntApp.useApp();
-  const allowed = useMyPermissions().has(Permission.M1_ROOM_MANAGE);
+  const mine = useMyPermissions();
+  const allowed = mine.hasAny(ROOM_READERS);
+  // Each part of a room has its own permission (REQ-X-07); the page offers only what works.
+  const canEdit = mine.has(Permission.M1_ROOM_MANAGE);
+  const canLayout = mine.has(Permission.M1_LAYOUT_MANAGE);
+  const canScreen = mine.has(Permission.M1_SCREEN_MANAGE);
   const [dirty, setDirty] = useState(false);
   const [editing, setEditing] = useState(false);
   const [screenOpen, setScreenOpen] = useState(false);
@@ -134,7 +140,7 @@ export function AdminRoomPage() {
   return (
     <AdminFrame
       title={room ? room.name : "自习室"}
-      need={Permission.M1_ROOM_MANAGE}
+      need={ROOM_READERS}
       lede={
         room
           ? `${room.code} · ${room.building} ${room.floor} 层 · ${room.openFrom}–${room.openTo} 开放 · ${room.departmentId ? `${room.departmentId} 院系专用` : "全校开放"}`
@@ -143,41 +149,45 @@ export function AdminRoomPage() {
       actions={
         room ? (
           <div className="admin-head-actions">
-            {hold(
-              <Button disabled={dirty} onClick={() => setEditing(true)}>
-                修改信息
-              </Button>,
-            )}
-            <Button onClick={() => setScreenOpen(true)}>签到屏幕</Button>
-            {room.isActive
+            {canEdit
               ? hold(
-                  <Popconfirm
-                    title="注销这间自习室？"
-                    description={
-                      booked > 0
-                        ? `学生会看不到它。还没结束的 ${booked} 条预约（包括正在进行的）会自动取消，学生会收到站内消息，不记违约。`
-                        : "学生会看不到它，以后可以恢复。"
-                    }
-                    okText="注销"
-                    okButtonProps={{ danger: true }}
-                    cancelText="不注销"
-                    disabled={dirty}
-                    onConfirm={() => status.mutate(true)}
-                  >
-                    <Button danger disabled={dirty} loading={status.isPending}>
-                      注销
-                    </Button>
-                  </Popconfirm>,
-                )
-              : hold(
-                  <Button
-                    disabled={dirty}
-                    loading={status.isPending}
-                    onClick={() => status.mutate(false)}
-                  >
-                    恢复
+                  <Button disabled={dirty} onClick={() => setEditing(true)}>
+                    修改信息
                   </Button>,
-                )}
+                )
+              : null}
+            {canScreen ? <Button onClick={() => setScreenOpen(true)}>签到屏幕</Button> : null}
+            {!canEdit
+              ? null
+              : room.isActive
+                ? hold(
+                    <Popconfirm
+                      title="注销这间自习室？"
+                      description={
+                        booked > 0
+                          ? `学生会看不到它。还没结束的 ${booked} 条预约（包括正在进行的）会自动取消，学生会收到站内消息，不记违约。`
+                          : "学生会看不到它，以后可以恢复。"
+                      }
+                      okText="注销"
+                      okButtonProps={{ danger: true }}
+                      cancelText="不注销"
+                      disabled={dirty}
+                      onConfirm={() => status.mutate(true)}
+                    >
+                      <Button danger disabled={dirty} loading={status.isPending}>
+                        注销
+                      </Button>
+                    </Popconfirm>,
+                  )
+                : hold(
+                    <Button
+                      disabled={dirty}
+                      loading={status.isPending}
+                      onClick={() => status.mutate(false)}
+                    >
+                      恢复
+                    </Button>,
+                  )}
           </div>
         ) : null
       }
@@ -197,13 +207,19 @@ export function AdminRoomPage() {
       ) : null}
       {detail.data && room ? (
         <>
-          <LayoutEditor
-            key={room.version}
-            detail={detail.data}
-            onSaved={applied}
-            onDirtyChange={setDirty}
-            onReload={() => void detail.refetch()}
-          />
+          {canLayout ? (
+            <LayoutEditor
+              key={room.version}
+              detail={detail.data}
+              onSaved={applied}
+              onDirtyChange={setDirty}
+              onReload={() => void detail.refetch()}
+            />
+          ) : (
+            <p className="state">
+              这间自习室有 {detail.data.seats.length} 个座位。编辑平面图需要"编辑平面图"的权限。
+            </p>
+          )}
           <Modal
             open={editing}
             title="修改信息"

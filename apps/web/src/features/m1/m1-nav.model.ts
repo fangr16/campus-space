@@ -1,4 +1,4 @@
-import { Role } from "@campus/contracts";
+import { Permission } from "@campus/contracts";
 import { ADMIN_SECTIONS } from "./admin/admin.model";
 
 /* The M1 sidebar (REQ-M1-14, TASK-085): which ways the signed-in person sees. */
@@ -26,9 +26,12 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-/** Finding and holding seats is for students only (组长 2026-12-24: 只给有学生角色的人). */
-export function seesBooking(roles: readonly string[]): boolean {
-  return roles.includes(Role.STUDENT);
+/**
+ * Finding and holding seats is for holders of `m1.reservation.create` (REQ-X-07); by default
+ * only students hold it (组长 2026-12-24: 只给有学生角色的人).
+ */
+export function seesBooking(permissions: readonly string[]): boolean {
+  return permissions.includes(Permission.M1_RESERVATION_CREATE);
 }
 
 /**
@@ -37,16 +40,16 @@ export function seesBooking(roles: readonly string[]): boolean {
  * student sees one group, an administrator two and someone without roles none. There is no
  * link to the workbench: the site title in the header goes there (组长 2026-12-24).
  */
-export function m1NavGroups(roles: readonly string[], permissions: readonly string[]): NavGroup[] {
+export function m1NavGroups(permissions: readonly string[]): NavGroup[] {
   const sections = (group: "manage" | "system") =>
-    ADMIN_SECTIONS.filter((s) => s.group === group && permissions.includes(s.need)).map(
-      ({ to, label, icon }) => ({ to, label, icon }),
-    );
+    ADMIN_SECTIONS.filter(
+      (s) => s.group === group && s.need.some((p) => permissions.includes(p)),
+    ).map(({ to, label, icon }) => ({ to, label, icon }));
   const groups: NavGroup[] = [
     {
       key: "booking",
       label: "自习座位",
-      items: seesBooking(roles)
+      items: seesBooking(permissions)
         ? [
             { to: "/m1/rooms", label: "找座位", icon: "search" },
             { to: "/m1/reservations", label: "我的预约", icon: "calendar" },

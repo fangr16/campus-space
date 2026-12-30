@@ -3,6 +3,7 @@ import { Permission, sumRooms } from "@campus/contracts";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Button, Table } from "antd";
 import { Link, useSearchParams } from "react-router";
+import { useMyPermissions } from "../../../lib/useMyPermissions";
 import { fetchSettings } from "../api";
 import { LoadError } from "../LoadError";
 import { parseFormSettings } from "../reservation.model";
@@ -26,7 +27,6 @@ import {
   todayIn,
   writeStatsQuery,
 } from "./stats.model";
-import { useMyPermissions } from "./useMyPermissions";
 
 const HOUR_SERIES = BAR_SERIES.filter((s) => s.key !== "cancelled");
 

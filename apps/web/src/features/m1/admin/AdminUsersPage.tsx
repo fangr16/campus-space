@@ -3,12 +3,12 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { App as AntApp, Button, Checkbox, Input, Modal } from "antd";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
+import { myPermissionsKey, useMyPermissions } from "../../../lib/useMyPermissions";
 import { LoadError } from "../LoadError";
 import { AdminFrame } from "./AdminFrame";
 import { describeAdminError } from "./admin.model";
 import { fetchRoles, roleKeys, searchUsers, setUserRoles } from "./admin-api";
 import { roleLabel, roleNames } from "./roles-admin.model";
-import { myPermissionsKey, useMyPermissions } from "./useMyPermissions";
 
 /**
  * Finding people and giving them roles (REQ-M1-01; TASK-040), for system administrators. A role

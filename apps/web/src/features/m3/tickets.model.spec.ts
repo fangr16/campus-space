@@ -1,4 +1,9 @@
-import type { JwtPayload, RepairTicketDto, TicketEventDto } from "@campus/contracts";
+import {
+  defaultPermissionsOf,
+  type RepairTicketDto,
+  Role,
+  type TicketEventDto,
+} from "@campus/contracts";
 import { describe, expect, it } from "vitest";
 import { availableActions, describeEvent, describeLocation, formatM3Time } from "./tickets.model";
 
@@ -20,42 +25,43 @@ const ticket = (overrides: Partial<RepairTicketDto> = {}): RepairTicketDto => ({
   ...overrides,
 });
 
-const caller = (sub: string, ...roles: string[]): Pick<JwtPayload, "sub" | "roles"> => ({
+// Each caller holds what their built-in role holds by default (REQ-X-07).
+const caller = (sub: string, ...roles: Role[]) => ({
   sub,
-  roles: roles as JwtPayload["roles"],
+  permissions: [...new Set(roles.flatMap((r) => defaultPermissionsOf(r)))],
 });
 
 describe("availableActions", () => {
   it("offers dispatch to staff on reported and escalated tickets only", () => {
-    expect(availableActions(ticket({ status: "REPORTED" }), caller("admin", "admin"))).toEqual([
+    expect(availableActions(ticket({ status: "REPORTED" }), caller("admin", Role.ADMIN))).toEqual([
       "dispatch",
     ]);
     expect(
-      availableActions(ticket({ status: "ESCALATED" }), caller("worker", "maintainer")),
+      availableActions(ticket({ status: "ESCALATED" }), caller("worker", Role.MAINTAINER)),
     ).toEqual(["dispatch"]);
-    expect(availableActions(ticket({ status: "IN_PROGRESS" }), caller("admin", "admin"))).toEqual(
-      [],
-    );
-    expect(availableActions(ticket(), caller("student", "student"))).toEqual([]);
+    expect(
+      availableActions(ticket({ status: "IN_PROGRESS" }), caller("admin", Role.ADMIN)),
+    ).toEqual([]);
+    expect(availableActions(ticket(), caller("student", Role.STUDENT))).toEqual([]);
   });
 
   it("offers work actions only to the assigned maintainer", () => {
     expect(
       availableActions(
         ticket({ status: "DISPATCHED", assigneeId: "worker" }),
-        caller("worker", "maintainer"),
+        caller("worker", Role.MAINTAINER),
       ),
     ).toEqual(["start"]);
     expect(
       availableActions(
         ticket({ status: "IN_PROGRESS", assigneeId: "worker" }),
-        caller("worker", "maintainer"),
+        caller("worker", Role.MAINTAINER),
       ),
     ).toEqual(["complete"]);
     expect(
       availableActions(
         ticket({ status: "REWORK", assigneeId: "worker" }),
-        caller("other", "maintainer"),
+        caller("other", Role.MAINTAINER),
       ),
     ).toEqual([]);
   });
@@ -64,13 +70,13 @@ describe("availableActions", () => {
     expect(
       availableActions(
         ticket({ status: "DONE", reporterId: "student" }),
-        caller("student", "student"),
+        caller("student", Role.STUDENT),
       ),
     ).toEqual(["accept", "reject"]);
     expect(
       availableActions(
         ticket({ status: "DONE", reporterId: "student" }),
-        caller("other", "student"),
+        caller("other", Role.STUDENT),
       ),
     ).toEqual([]);
   });

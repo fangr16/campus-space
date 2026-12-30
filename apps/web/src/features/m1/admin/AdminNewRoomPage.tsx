@@ -2,11 +2,11 @@ import { Permission } from "@campus/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App as AntApp } from "antd";
 import { useNavigate } from "react-router";
+import { useMyPermissions } from "../../../lib/useMyPermissions";
 import { AdminFrame } from "./AdminFrame";
 import { describeAdminError, NEW_ROOM, suggestions, toRoomInput } from "./admin.model";
 import { adminKeys, createRoom, fetchAdminRooms } from "./admin-api";
 import { RoomForm } from "./RoomForm";
-import { useMyPermissions } from "./useMyPermissions";
 
 /** Registers a room (REQ-M1-02); seats and outlets are placed on its page right after. */
 export function AdminNewRoomPage() {

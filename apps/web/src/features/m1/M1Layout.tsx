@@ -12,8 +12,7 @@ import {
 import { ConfigProvider, Drawer } from "antd";
 import { type ComponentType, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
-import { useSession } from "../../lib/app-context";
-import { useMyPermissions } from "./admin/useMyPermissions";
+import { useMyPermissions } from "../../lib/useMyPermissions";
 import { M1_THEME } from "./M1Page";
 import { m1NavGroups, type NavGroup, type NavIcon } from "./m1-nav.model";
 
@@ -72,15 +71,14 @@ function SideNav({ groups, label, idPrefix, onNavigate }: SideNavProps) {
 
 /**
  * Frame of the M1 pages (REQ-M1-14, TASK-085): a sidebar of the pages this person may use, by
- * their roles and the M1 permissions platform reports now, beside the page. Below 900px the
+ * the permissions platform reports now (REQ-X-07), beside the page. Below 900px the
  * sidebar folds into a menu button that slides it in from the left and closes on the next
  * page. Someone with no page in it (no role) gets neither. The classroom screen and the scanned
  * check-in page stay outside it.
  */
 export function M1Layout() {
-  const roles = useSession()?.user.roles ?? [];
   const mine = useMyPermissions();
-  const groups = m1NavGroups(roles, mine.permissions);
+  const groups = m1NavGroups(mine.permissions);
   const hasSide = groups.length > 0;
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);

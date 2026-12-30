@@ -4,7 +4,9 @@ import {
   canDeleteRole,
   canEditRole,
   deletePrompt,
-  PERMISSION_OPTIONS,
+  holds,
+  MATRIX_GROUPS,
+  PERMISSION_GROUP_OPTIONS,
   ROLE_CODE_PATTERN,
   roleFormValues,
   roleLabel,
@@ -23,13 +25,40 @@ const role = (patch: Partial<RoleDto> = {}): RoleDto => ({
   ...patch,
 });
 
+describe("role × permission matrix (REQ-X-07)", () => {
+  it("lists every permission under its module, role management marked as not grantable", () => {
+    expect(MATRIX_GROUPS.map((g) => [g.title, g.rows.length])).toEqual([
+      ["M1 自习座位", 9],
+      ["M2 整教室预约", 2],
+      ["M3 物业报修", 4],
+      ["公共层", 1],
+    ]);
+    expect(MATRIX_GROUPS[3]?.rows[0]).toMatchObject({
+      permission: "platform.role.manage",
+      grantable: false,
+    });
+  });
+
+  it("shows the administrator holding everything and other roles what they were given", () => {
+    expect(holds(role({ code: "admin", permissions: [] }), "m2.booking.approve")).toBe(true);
+    expect(holds(role(), "m1.room.manage")).toBe(true);
+    expect(holds(role(), "m2.booking.approve")).toBe(false);
+  });
+});
+
 describe("role form", () => {
-  it("offers the four M1 permissions in a fixed order", () => {
-    expect(PERMISSION_OPTIONS.map((o) => o.label)).toEqual([
-      "管理自习室（座位、插座、签到屏幕、注销恢复）",
-      "作废违约",
-      "改预约规则",
-      "看运营统计",
+  it("offers every grantable permission, grouped by module, never role management (REQ-X-07)", () => {
+    expect(PERMISSION_GROUP_OPTIONS.map((g) => g.title)).toEqual([
+      "M1 自习座位",
+      "M2 整教室预约",
+      "M3 物业报修",
+    ]);
+    const offered = PERMISSION_GROUP_OPTIONS.flatMap((g) => g.options.map((o) => o.value));
+    expect(offered).toHaveLength(15);
+    expect(offered).not.toContain("platform.role.manage");
+    expect(PERMISSION_GROUP_OPTIONS[1]?.options.map((o) => o.label)).toEqual([
+      "申请整教室（查看、撤销自己的申请）",
+      "审批整教室申请",
     ]);
   });
 

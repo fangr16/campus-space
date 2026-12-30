@@ -4,6 +4,7 @@ import { App as AntApp, Button, Form, Input, InputNumber, Select, Table, Tag } f
 import { useState } from "react";
 import { ApiClientError } from "../../lib/api-client";
 import { useSession } from "../../lib/app-context";
+import { useMyPermissions } from "../../lib/useMyPermissions";
 import {
   acceptTicket,
   completeTicket,
@@ -30,6 +31,7 @@ export function TicketsPage() {
   const { message } = AntApp.useApp();
   const queryClient = useQueryClient();
   const session = useSession();
+  const mine = useMyPermissions();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reportForm] = Form.useForm<ReportTicketRequest>();
   const [dispatchForm] = Form.useForm<DispatchTicketRequest & { slaDueLocal: string }>();
@@ -103,7 +105,10 @@ export function TicketsPage() {
   });
 
   const selected = tickets.data?.find((ticket) => ticket.id === selectedId) ?? null;
-  const actions = selected && session ? availableActions(selected, session.user) : [];
+  const actions =
+    selected && session
+      ? availableActions(selected, { sub: session.user.sub, permissions: mine.permissions })
+      : [];
 
   return (
     <section aria-labelledby="tickets-title">

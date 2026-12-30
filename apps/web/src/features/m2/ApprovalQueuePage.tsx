@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App as AntApp, Button, Form, Input, Modal, Space } from "antd";
 import { useState } from "react";
 import { useSession } from "../../lib/app-context";
+import { useMyPermissions } from "../../lib/useMyPermissions";
 import { type DecisionInput, decideBooking, fetchPending } from "./api";
 import { BookingHeading } from "./BookingsPage";
 import { BookingTable, QueryState } from "./BookingTable";
@@ -12,7 +13,8 @@ export function ApprovalQueuePage() {
   const client = useQueryClient();
   const user = useSession()?.user;
   const userId = user?.sub;
-  const allowed = canDecide(user?.roles ?? []);
+  const mine = useMyPermissions();
+  const allowed = canDecide(mine.permissions);
   const query = useQuery({
     queryKey: ["m2", userId, "pending"],
     queryFn: fetchPending,
@@ -33,7 +35,7 @@ export function ApprovalQueuePage() {
       void client.invalidateQueries({ queryKey: ["m2", userId] });
     },
   });
-  if (!allowed)
+  if (mine.ready && !allowed)
     return (
       <section>
         <BookingHeading title="审批工作台" />
