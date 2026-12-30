@@ -1,7 +1,9 @@
+import { PERMISSIONS, PermissionsUnavailableError, StaticPermissions } from "@campus/auth";
 import {
   type AdminRoomChange,
   type AdminRoomDetail,
   AdminRule,
+  defaultPermissionsOf,
   type JwtPayload,
   NotificationTemplate,
   Permission,
@@ -12,9 +14,7 @@ import { JwtService } from "@nestjs/jwt";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { StaticPermissions } from "../../test/permissions";
 import { createAppModule } from "../app.module";
-import { PERMISSIONS, PermissionsUnavailableError } from "../permissions/permission-client";
 import { PrismaService } from "../prisma/prisma.service";
 
 const options = { jwtSecret: "int-secret-0123456789", internalToken: "int-token", expiresIn: "1h" };
@@ -34,11 +34,14 @@ const STUDENT = token("adm-student", [Role.STUDENT]);
 const OPS = token("adm-ops", [Role.OPS_MANAGER]);
 const MINUTE = 60_000;
 const PREFIX = "ADM-";
-const permissions = new StaticPermissions({
-  "adm-manager": [Permission.M1_ROOM_MANAGE, Permission.M1_VIOLATION_VOID],
-  "adm-admin": Object.values(Permission),
-  "adm-ops": [Permission.M1_STATS_READ],
-});
+const permissions = new StaticPermissions(
+  {
+    "adm-manager": defaultPermissionsOf(Role.ROOM_MANAGER),
+    "adm-admin": defaultPermissionsOf(Role.ADMIN),
+    "adm-ops": [Permission.M1_STATS_READ],
+  },
+  defaultPermissionsOf(Role.STUDENT),
+);
 
 let app: INestApplication;
 let prisma: PrismaService;
@@ -125,12 +128,8 @@ describe("admin rooms (TASK-014, REQ-M1-02)", () => {
     await rooms().expect(403);
     permissions.grant("adm-student", [Permission.M1_ROOM_MANAGE]);
     await rooms().expect(200);
-    const mine = await request(server)
-      .get("/api/m1/me/permissions")
-      .set("Authorization", `Bearer ${STUDENT}`)
-      .expect(200);
-    expect(mine.body.data).toEqual({ permissions: [Permission.M1_ROOM_MANAGE] });
-    permissions.grant("adm-student", []);
+    // Back to what a student holds, which has no room management in it.
+    permissions.grant("adm-student", defaultPermissionsOf(Role.STUDENT));
     await rooms().expect(403);
   });
 

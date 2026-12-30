@@ -1,6 +1,7 @@
 import {
   type AdminRoom,
   type AdminViolation,
+  defaultPermissionsOf,
   NO_OUTCOMES,
   Permission,
   type RepairTicketDto,
@@ -27,9 +28,11 @@ import {
 
 const ALL = Object.values(Permission);
 
-describe("workbenchCards (组长 2026-12-24)", () => {
+const of = (...roles: Role[]) => [...new Set(roles.flatMap((r) => defaultPermissionsOf(r)))];
+
+describe("workbenchCards (组长 2026-12-24, REQ-X-07)", () => {
   it("gives a student their own cards and messages", () => {
-    expect(workbenchCards([Role.STUDENT], [])).toEqual([
+    expect(workbenchCards(of(Role.STUDENT))).toEqual([
       "nextReservation",
       "findSeat",
       "myViolations",
@@ -39,25 +42,23 @@ describe("workbenchCards (组长 2026-12-24)", () => {
   });
 
   it("puts approvals before room management for 李老师 (room manager and approver)", () => {
-    expect(
-      workbenchCards(
-        [Role.ROOM_MANAGER, Role.APPROVER],
-        [Permission.M1_ROOM_MANAGE, Permission.M1_VIOLATION_VOID],
-      ),
-    ).toEqual(["approvals", "myBookings", "rooms", "violations", "messages"]);
+    expect(workbenchCards(of(Role.ROOM_MANAGER, Role.APPROVER))).toEqual([
+      "approvals",
+      "myBookings",
+      "rooms",
+      "violations",
+      "messages",
+    ]);
   });
 
   it("gives each other role its own work", () => {
-    expect(workbenchCards([Role.MAINTAINER], [])).toEqual(["tickets", "messages"]);
-    expect(workbenchCards([Role.OPS_MANAGER], [Permission.M1_STATS_READ])).toEqual([
-      "stats",
-      "messages",
-    ]);
-    expect(workbenchCards([Role.APPROVER], [])).toEqual(["approvals", "myBookings", "messages"]);
+    expect(workbenchCards(of(Role.MAINTAINER))).toEqual(["tickets", "messages"]);
+    expect(workbenchCards(of(Role.OPS_MANAGER))).toEqual(["stats", "messages"]);
+    expect(workbenchCards(of(Role.APPROVER))).toEqual(["approvals", "myBookings", "messages"]);
   });
 
-  it("gives an administrator every management card in deadline order", () => {
-    expect(workbenchCards([Role.ADMIN], ALL)).toEqual([
+  it("gives an administrator every card in deadline order, the student's own last", () => {
+    expect(workbenchCards(ALL)).toEqual([
       "approvals",
       "myBookings",
       "tickets",
@@ -65,12 +66,16 @@ describe("workbenchCards (组长 2026-12-24)", () => {
       "violations",
       "stats",
       "system",
+      "nextReservation",
+      "findSeat",
+      "myViolations",
+      "myTickets",
       "messages",
     ]);
   });
 
   it("puts a student's own cards after the work of their other roles", () => {
-    expect(workbenchCards([Role.STUDENT, Role.APPROVER], [])).toEqual([
+    expect(workbenchCards(of(Role.STUDENT, Role.APPROVER))).toEqual([
       "approvals",
       "myBookings",
       "nextReservation",
@@ -81,12 +86,11 @@ describe("workbenchCards (组长 2026-12-24)", () => {
     ]);
   });
 
-  it("follows M1 permissions for a created role, and leaves someone without roles messages", () => {
-    expect(workbenchCards(["e2e_voider"], [Permission.M1_VIOLATION_VOID])).toEqual([
-      "violations",
-      "messages",
-    ]);
-    expect(workbenchCards([], [])).toEqual(["messages"]);
+  it("follows single permissions of a created role, and leaves someone holding nothing messages", () => {
+    expect(workbenchCards([Permission.M1_VIOLATION_READ])).toEqual(["violations", "messages"]);
+    expect(workbenchCards([Permission.M1_LAYOUT_MANAGE])).toEqual(["rooms", "messages"]);
+    expect(workbenchCards([Permission.M3_TICKET_WORK])).toEqual(["tickets", "messages"]);
+    expect(workbenchCards([])).toEqual(["messages"]);
   });
 });
 

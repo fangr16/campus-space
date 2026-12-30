@@ -1,4 +1,6 @@
+import { PERMISSIONS, StaticPermissions } from "@campus/auth";
 import {
+  defaultPermissionsOf,
   INTERNAL_TOKEN_HEADER,
   type JwtPayload,
   type NotificationRequest,
@@ -62,6 +64,8 @@ let blockSeatId: string;
 
 beforeAll(async () => {
   const moduleRef = await Test.createTestingModule({ imports: [createAppModule(options)] })
+    .overrideProvider(PERMISSIONS)
+    .useValue(new StaticPermissions({}, defaultPermissionsOf(Role.STUDENT)))
     .overrideProvider(CLOCK)
     .useValue(clock)
     .overrideProvider(NOTIFIER)

@@ -1,3 +1,4 @@
+import { PermissionChecker } from "@campus/auth";
 import {
   type ApiResponse,
   type JwtPayload,
@@ -12,7 +13,7 @@ import {
 } from "@campus/contracts";
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { SettingsService } from "../settings/settings.service";
-import { canSeeRoom, roomVisibilityFor } from "./room-visibility";
+import { canSeeRoom, visibilityOf } from "./room-visibility";
 import { RoomsRepository } from "./rooms.repository";
 import { availabilityFor, windowOf } from "./seat-availability";
 import { withDerivedPower } from "./seat-power";
@@ -28,6 +29,7 @@ export class RoomsService {
   constructor(
     private readonly rooms: RoomsRepository,
     private readonly settings: SettingsService,
+    private readonly permissions: PermissionChecker,
   ) {}
 
   async lookup(roomId: string): Promise<RoomLookupV2> {
@@ -41,7 +43,10 @@ export class RoomsService {
    * of the page also reports how many seats are free in it, so only the page is counted.
    */
   async listRooms(user: JwtPayload, query: RoomQuery): Promise<ApiResponse<RoomDto[]>> {
-    const { rooms, total } = await this.rooms.findRooms(roomVisibilityFor(user), query);
+    const { rooms, total } = await this.rooms.findRooms(
+      await visibilityOf(this.permissions, user),
+      query,
+    );
     const meta = { total, page: query.page, pageSize: query.pageSize };
     const window = windowOf(query);
     if (!window) return ok(rooms, meta);
@@ -57,8 +62,8 @@ export class RoomsService {
   }
 
   /** Every building with a room the caller may use, for the building filter. */
-  buildings(user: JwtPayload): Promise<string[]> {
-    return this.rooms.findBuildings(roomVisibilityFor(user));
+  async buildings(user: JwtPayload): Promise<string[]> {
+    return this.rooms.findBuildings(await visibilityOf(this.permissions, user));
   }
 
   /**
@@ -130,7 +135,7 @@ export class RoomsService {
   /** The room, or not found when it does not exist or the caller may not see it. */
   private async visibleRoom(user: JwtPayload, roomId: string): Promise<RoomDto> {
     const room = await this.rooms.findRoomById(roomId);
-    if (!room || !canSeeRoom(roomVisibilityFor(user), room.departmentId)) {
+    if (!room || !canSeeRoom(await visibilityOf(this.permissions, user), room.departmentId)) {
       throw new NotFoundException("room not found");
     }
     return room;

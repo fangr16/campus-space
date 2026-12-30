@@ -3,6 +3,7 @@ import {
   type AdminRoomChange,
   AdminRule,
   type LayoutProblem,
+  PERMISSION_LABELS,
   PERMISSIONS_UNAVAILABLE,
   Permission,
   RoleRule,
@@ -14,11 +15,30 @@ import { describeError } from "../reservation.model";
 
 /* Pure helpers of the management pages (TASK-014). */
 
+/** What a page accepts: one permission, or several of which any one is enough (REQ-X-07). */
+export type Need = Permission | readonly Permission[];
+
+export const needList = (need: Need): readonly Permission[] =>
+  typeof need === "string" ? [need] : need;
+
+/** Whoever edits any part of a room may see the rooms. */
+export const ROOM_READERS: readonly Permission[] = [
+  Permission.M1_ROOM_MANAGE,
+  Permission.M1_LAYOUT_MANAGE,
+  Permission.M1_SCREEN_MANAGE,
+];
+
+/** Whoever may void violations may also see them. */
+export const VIOLATION_READERS: readonly Permission[] = [
+  Permission.M1_VIOLATION_READ,
+  Permission.M1_VIOLATION_VOID,
+];
+
 export interface AdminSection {
   to: string;
   label: string;
-  /** What the caller must hold right now to use the section (TASK-040). */
-  need: Permission;
+  /** What the caller must hold right now to use the section; any one of them (REQ-X-07). */
+  need: readonly Permission[];
   /** Where the section sits in the M1 sidebar (TASK-085). */
   group: "manage" | "system";
   icon: NavIcon;
@@ -29,49 +49,49 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
   {
     to: "/m1/admin/rooms",
     label: "自习室",
-    need: Permission.M1_ROOM_MANAGE,
+    need: ROOM_READERS,
     group: "manage",
     icon: "room",
   },
   {
     to: "/m1/admin/violations",
     label: "违约记录",
-    need: Permission.M1_VIOLATION_VOID,
+    need: VIOLATION_READERS,
     group: "manage",
     icon: "warning",
   },
   {
     to: "/m1/admin/stats",
     label: "运营统计",
-    need: Permission.M1_STATS_READ,
+    need: [Permission.M1_STATS_READ],
     group: "manage",
     icon: "chart",
   },
   {
     to: "/m1/admin/settings",
     label: "预约规则",
-    need: Permission.M1_RULES_MANAGE,
+    need: [Permission.M1_RULES_MANAGE],
     group: "manage",
     icon: "rules",
   },
   {
     to: "/m1/admin/roles",
     label: "角色和权限",
-    need: Permission.ROLE_MANAGE,
+    need: [Permission.ROLE_MANAGE],
     group: "system",
     icon: "roles",
   },
   {
     to: "/m1/admin/users",
     label: "用户",
-    need: Permission.ROLE_MANAGE,
+    need: [Permission.ROLE_MANAGE],
     group: "system",
     icon: "users",
   },
 ];
 
 export function sectionsFor(permissions: readonly string[]): AdminSection[] {
-  return ADMIN_SECTIONS.filter((section) => permissions.includes(section.need));
+  return ADMIN_SECTIONS.filter((section) => section.need.some((p) => permissions.includes(p)));
 }
 
 /** Where the way into management leads: the first section the caller may use, if any. */
@@ -79,14 +99,12 @@ export function adminHome(permissions: readonly string[]): string | null {
   return sectionsFor(permissions)[0]?.to ?? null;
 }
 
-/** What a page needs, in words, for "你没有……的权限". */
-export const NEED_LABEL: Readonly<Record<Permission, string>> = {
-  [Permission.M1_ROOM_MANAGE]: "管理自习室",
-  [Permission.M1_VIOLATION_VOID]: "作废违约",
-  [Permission.M1_RULES_MANAGE]: "改预约规则",
-  [Permission.M1_STATS_READ]: "看运营统计",
-  [Permission.ROLE_MANAGE]: "管理角色和权限",
-};
+/** What a page needs, in words, for "你没有……的权限": permission names without their notes. */
+export function needLabel(need: Need): string {
+  return needList(need)
+    .map((p) => PERMISSION_LABELS[p].replace(/（.*）$/, ""))
+    .join("或");
+}
 
 /** "01、02、W1", or the first five and how many more. */
 export function listCodes(codes: readonly string[]): string {

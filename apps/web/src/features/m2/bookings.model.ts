@@ -1,3 +1,4 @@
+import { Permission } from "@campus/contracts";
 import { ApiClientError } from "../../lib/api-client";
 import type { Booking, DecisionInput } from "./api";
 
@@ -12,11 +13,13 @@ export const STATUS_LABEL: Record<Booking["status"], { text: string; color: stri
 export const canCancel = (status: Booking["status"]) =>
   status === "PENDING" || status === "APPROVED";
 
-export const canDecide = (roles: readonly string[]) =>
-  roles.some((role) => role === "approver" || role === "admin");
+/** Mirrors the M2 endpoints: deciding needs m2.booking.approve (REQ-X-07). */
+export const canDecide = (permissions: readonly string[]) =>
+  permissions.includes(Permission.M2_BOOKING_APPROVE);
 
-export const canSubmit = (roles: readonly string[]) =>
-  canDecide(roles) || roles.includes("room_manager");
+/** Applying, and listing or cancelling one's own applications, need m2.booking.apply. */
+export const canSubmit = (permissions: readonly string[]) =>
+  permissions.includes(Permission.M2_BOOKING_APPLY);
 
 export function decisionInput(
   decision: DecisionInput["decision"],

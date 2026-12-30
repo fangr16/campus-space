@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App as AntApp, Button, Popconfirm } from "antd";
 import { useSession } from "../../lib/app-context";
+import { useMyPermissions } from "../../lib/useMyPermissions";
 import { cancelBooking, fetchMine } from "./api";
 import { BookingHeading } from "./BookingsPage";
 import { BookingTable, QueryState } from "./BookingTable";
@@ -11,7 +12,8 @@ export function MyBookingsPage() {
   const client = useQueryClient();
   const user = useSession()?.user;
   const userId = user?.sub;
-  const allowed = canSubmit(user?.roles ?? []);
+  const mine = useMyPermissions();
+  const allowed = canSubmit(mine.permissions);
   const query = useQuery({
     queryKey: ["m2", userId, "mine"],
     queryFn: fetchMine,
@@ -28,7 +30,7 @@ export function MyBookingsPage() {
       void client.invalidateQueries({ queryKey: ["m2", userId] });
     },
   });
-  if (!allowed)
+  if (mine.ready && !allowed)
     return (
       <section>
         <BookingHeading title="我的申请" />

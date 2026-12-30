@@ -1,3 +1,4 @@
+import { PermissionChecker } from "@campus/auth";
 import {
   type CreateReservationRequest,
   type JwtPayload,
@@ -15,7 +16,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { CLOCK, type Clock } from "../clock";
-import { canSeeRoom, roomVisibilityFor } from "../rooms/room-visibility";
+import { canSeeRoom, visibilityOf } from "../rooms/room-visibility";
 import { SettingsService } from "../settings/settings.service";
 import { bookableMinutes, nextFreeSlot } from "./next-slot";
 import { cancelRule, startOfCurrentSlot, validateReservationWindow } from "./reservation-rules";
@@ -43,6 +44,7 @@ export class ReservationsService {
   constructor(
     private readonly reservations: ReservationsRepository,
     private readonly settings: SettingsService,
+    private readonly permissions: PermissionChecker,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -153,7 +155,7 @@ export class ReservationsService {
     if (
       !seat?.isActive ||
       !seat.room.isActive ||
-      !canSeeRoom(roomVisibilityFor(user), seat.room.departmentId)
+      !canSeeRoom(await visibilityOf(this.permissions, user), seat.room.departmentId)
     ) {
       throw new NotFoundException("seat not found");
     }

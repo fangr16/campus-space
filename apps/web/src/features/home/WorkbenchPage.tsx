@@ -1,11 +1,11 @@
 import "./workbench.css";
-import { Role } from "@campus/contracts";
+import { Permission } from "@campus/contracts";
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useSession } from "../../lib/app-context";
+import { useMyPermissions } from "../../lib/useMyPermissions";
 import { fetchAdminRooms, fetchRoles, fetchStats, fetchViolations } from "../m1/admin/admin-api";
-import { useMyPermissions } from "../m1/admin/useMyPermissions";
 import { fetchMyReservations, fetchMyViolations, fetchSettings } from "../m1/api";
 import { describeStart, describeViolations } from "../m1/my-reservations.model";
 import { formatWindow, parseFormSettings } from "../m1/reservation.model";
@@ -93,20 +93,21 @@ const Go = ({ to, children, main }: { to: string; children: ReactNode; main?: bo
 
 /**
  * The page everyone lands on after signing in (REQ-M1-14, TASK-085): only the cards that fit
- * the person's roles and M1 permissions, deadlines first. Each card reads an existing endpoint;
+ * the person's permissions (REQ-X-07), deadlines first. Each card reads an existing endpoint;
  * what M2 or M3 cannot answer yet is a way in without a number.
  */
 export function WorkbenchPage() {
   const session = useSession();
   const me = session?.user.sub ?? "";
   const roles = session?.user.roles ?? [];
-  const admin = roles.includes(Role.ADMIN);
   const mine = useMyPermissions();
+  // Only who sees every ticket can count those still waiting for a maintainer.
+  const seesAllTickets = mine.has(Permission.M3_TICKET_READ_ALL);
   const now = useNow();
   const settings = useQuery({ queryKey: ["m1", "settings"], queryFn: fetchSettings });
   const timeZone = parseFormSettings(settings.data ?? []).timezone;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone }).format(now);
-  const cards = workbenchCards(roles, mine.permissions);
+  const cards = workbenchCards(mine.permissions);
   const show = (key: CardKey) => cards.includes(key);
 
   const approvals = useQuery({
@@ -215,8 +216,8 @@ export function WorkbenchPage() {
         what="报修工单"
         query={tickets}
         render={(list) => {
-          const s = ticketsSummary(list, me, admin);
-          return admin ? (
+          const s = ticketsSummary(list, me, seesAllTickets);
+          return seesAllTickets ? (
             <Figure value={s.waiting ?? 0} unit="张等派单" note={`处理中 ${s.inProgress} 张`} />
           ) : (
             <Figure
@@ -375,7 +376,7 @@ export function WorkbenchPage() {
         what="你的报修"
         query={tickets}
         render={(list) => (
-          <Figure value={ticketsSummary(list, me, admin).reportedOpen} unit="张还没完成" />
+          <Figure value={ticketsSummary(list, me, seesAllTickets).reportedOpen} unit="张还没完成" />
         )}
         actions={<Go to="/m3">报修工单</Go>}
       />

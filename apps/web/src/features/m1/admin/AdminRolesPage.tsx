@@ -1,12 +1,8 @@
-import {
-  GRANTABLE_PERMISSIONS,
-  PERMISSION_LABELS,
-  Permission,
-  type RoleDto,
-} from "@campus/contracts";
+import { Permission, type RoleDto } from "@campus/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App as AntApp, Button, Checkbox, Form, Input, Modal, Popconfirm } from "antd";
 import { useState } from "react";
+import { myPermissionsKey, useMyPermissions } from "../../../lib/useMyPermissions";
 import { LoadError } from "../LoadError";
 import { AdminFrame } from "./AdminFrame";
 import { describeAdminError } from "./admin.model";
@@ -15,19 +11,21 @@ import {
   canDeleteRole,
   canEditRole,
   deletePrompt,
-  PERMISSION_OPTIONS,
+  holds,
+  MATRIX_GROUPS,
+  PERMISSION_GROUP_OPTIONS,
   ROLE_CODE_PATTERN,
   type RoleFormValues,
   roleFormValues,
   toCreateRole,
   toUpdateRole,
 } from "./roles-admin.model";
-import { myPermissionsKey, useMyPermissions } from "./useMyPermissions";
 
 /**
- * Roles and what they may do (REQ-M1-01, REQ-M1-03; TASK-040), for system administrators. A
- * change applies at once: M1 asks platform on every management call. Built-in roles keep their
- * names, the administrator role holds everything, created roles may be renamed or deleted.
+ * Roles and what they may do (REQ-M1-01, REQ-M1-03; TASK-040), for system administrators, as one
+ * role x permission matrix with a row group per module (REQ-X-07). A change applies at once:
+ * every service asks platform on each call. Built-in roles keep their names, the administrator
+ * role holds everything, created roles may be renamed or deleted.
  */
 export function AdminRolesPage() {
   const queryClient = useQueryClient();
@@ -68,7 +66,7 @@ export function AdminRolesPage() {
   return (
     <AdminFrame
       title="角色和权限"
-      lede="新建角色，勾选它能做的事，再到用户页把角色给人。改完马上生效，不用重新登录。"
+      lede="每一列是一个角色，每一行是一项权限，按模块分组。新建角色、勾选权限，再到用户页把角色给人。改完马上生效，不用重新登录。"
       need={Permission.ROLE_MANAGE}
       actions={
         <Button type="primary" onClick={() => setEditing("new")}>
@@ -81,46 +79,104 @@ export function AdminRolesPage() {
         <LoadError what="角色" error={roles.error} onRetry={() => roles.refetch()} />
       ) : null}
       {roles.data ? (
-        <ul className="role-list">
-          {roles.data.map((role) => (
-            <li key={role.code} className="role-card m1-card" data-role-code={role.code}>
-              <div className="role-card__head">
-                <h2 className="role-card__name">{role.name}</h2>
-                <span className="role-card__code">{role.code}</span>
-                {role.builtIn ? <span className="admin-flag">内置</span> : null}
-                <span className="role-card__count">{role.userCount} 人</span>
-              </div>
-              {role.description ? <p className="role-card__about">{role.description}</p> : null}
-              <ul className="role-card__perms" aria-label={`${role.name}能做的事`}>
-                {GRANTABLE_PERMISSIONS.map((p) => (
-                  <li key={p} data-on={role.permissions.includes(p)}>
-                    {role.permissions.includes(p) ? "✓ " : "— "}
-                    {PERMISSION_LABELS[p]}
-                  </li>
-                ))}
-              </ul>
-              <div className="role-card__actions">
-                {canEditRole(role) ? (
-                  <Button onClick={() => setEditing(role)}>修改</Button>
-                ) : (
-                  <span className="item-panel__note">系统管理员始终拥有全部权限</span>
-                )}
-                {canDeleteRole(role) ? (
-                  <Popconfirm
-                    title={`删除${role.name}？`}
-                    description={deletePrompt(role)}
-                    okText="删除"
-                    okButtonProps={{ danger: true }}
-                    cancelText="不删"
-                    onConfirm={() => remove.mutate(role)}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: the matrix scrolls sideways; keyboard users need to reach it
+        <section className="role-matrix" aria-label="角色和权限表" tabIndex={0}>
+          <table>
+            <caption>每个角色能做的事：✓ 有这项权限，— 没有</caption>
+            <thead>
+              <tr>
+                <th scope="col" className="role-matrix__corner">
+                  权限
+                </th>
+                {roles.data.map((role) => (
+                  <th
+                    key={role.code}
+                    scope="col"
+                    className="role-matrix__role"
+                    data-role-code={role.code}
+                    title={role.description ?? undefined}
                   >
-                    <Button danger>删除</Button>
-                  </Popconfirm>
-                ) : null}
-              </div>
-            </li>
-          ))}
-        </ul>
+                    <span className="role-matrix__name">{role.name}</span>
+                    <span className="role-matrix__meta">
+                      {role.code} · {role.userCount} 人
+                    </span>
+                    {role.builtIn ? <span className="admin-flag">内置</span> : null}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            {MATRIX_GROUPS.map((group) => (
+              <tbody key={group.module}>
+                <tr className="role-matrix__group">
+                  <th scope="rowgroup" colSpan={roles.data.length + 1}>
+                    {group.title}
+                  </th>
+                </tr>
+                {group.rows.map((row) => (
+                  <tr key={row.permission}>
+                    <th scope="row" className="role-matrix__perm">
+                      {row.label}
+                      {row.grantable ? null : (
+                        <span className="role-matrix__fixed">不能授予别的角色</span>
+                      )}
+                    </th>
+                    {roles.data.map((role) => {
+                      const on = holds(role, row.permission);
+                      return (
+                        <td
+                          key={role.code}
+                          data-role-code={role.code}
+                          data-permission={row.permission}
+                          data-on={on}
+                        >
+                          <span role="img" aria-label={`${role.name}${on ? "有" : "没有"}这项权限`}>
+                            {on ? "✓" : "—"}
+                          </span>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+            <tfoot>
+              <tr>
+                <th scope="row" className="role-matrix__perm">
+                  操作
+                </th>
+                {roles.data.map((role) => (
+                  <td key={role.code} className="role-matrix__actions">
+                    {canEditRole(role) ? (
+                      <Button
+                        size="small"
+                        aria-label={`修改${role.name}`}
+                        onClick={() => setEditing(role)}
+                      >
+                        修改
+                      </Button>
+                    ) : (
+                      <span className="item-panel__note">始终全部</span>
+                    )}
+                    {canDeleteRole(role) ? (
+                      <Popconfirm
+                        title={`删除${role.name}？`}
+                        description={deletePrompt(role)}
+                        okText="删除"
+                        okButtonProps={{ danger: true }}
+                        cancelText="不删"
+                        onConfirm={() => remove.mutate(role)}
+                      >
+                        <Button size="small" danger aria-label={`删除${role.name}`}>
+                          删除
+                        </Button>
+                      </Popconfirm>
+                    ) : null}
+                  </td>
+                ))}
+              </tr>
+            </tfoot>
+          </table>
+        </section>
       ) : null}
 
       <Modal
@@ -129,6 +185,7 @@ export function AdminRolesPage() {
         footer={null}
         onCancel={() => setEditing(null)}
         destroyOnHidden
+        width={640}
       >
         <RoleForm
           role={editing === "new" ? null : editing}
@@ -188,7 +245,18 @@ function RoleForm({ role, pending, onSubmit, onCancel }: RoleFormProps) {
         <Input.TextArea disabled={builtIn} autoSize={{ minRows: 1, maxRows: 3 }} />
       </Form.Item>
       <Form.Item name="permissions" label="能做的事">
-        <Checkbox.Group options={PERMISSION_OPTIONS} className="role-form__perms" />
+        <Checkbox.Group className="role-form__perms">
+          {PERMISSION_GROUP_OPTIONS.map((group) => (
+            <fieldset key={group.title} className="role-form__group">
+              <legend>{group.title}</legend>
+              {group.options.map((option) => (
+                <Checkbox key={option.value} value={option.value}>
+                  {option.label}
+                </Checkbox>
+              ))}
+            </fieldset>
+          ))}
+        </Checkbox.Group>
       </Form.Item>
       <div className="room-form__actions">
         <Button onClick={onCancel}>取消</Button>

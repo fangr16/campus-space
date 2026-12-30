@@ -82,7 +82,9 @@ test.describe("M1 management (TASK-014)", () => {
     await expect(side.getByRole("link", { name: "找座位" })).toBeVisible();
     await expect(side.getByRole("link", { name: "自习室", exact: true })).toHaveCount(0);
     await page.goto("/m1/admin/rooms");
-    await expect(page.getByRole("alert")).toContainText('你没有"管理自习室"的权限');
+    await expect(page.getByRole("alert")).toContainText(
+      '你没有"管理自习室或编辑平面图或管理签到屏幕链接"的权限',
+    );
   });
 
   test("a room code already in use is refused in plain words", async ({ page }) => {
@@ -268,7 +270,7 @@ test.describe("M1 management (TASK-014)", () => {
   test("statistics stay closed to anyone without 看运营统计", async ({ page }) => {
     await login(page, "manager");
     await page.goto("/m1/admin/stats");
-    await expect(page.getByRole("alert")).toContainText('你没有"看运营统计"的权限');
+    await expect(page.getByRole("alert")).toContainText('你没有"查看运营统计"的权限');
   });
 
   test("a role made and given by an administrator applies at once, and so does taking it away", async ({
@@ -290,7 +292,11 @@ test.describe("M1 management (TASK-014)", () => {
       await form.getByLabel("名称").fill("违约复核员");
       await form.getByLabel("作废违约").check();
       await form.getByRole("button", { name: "保存" }).click();
-      await expect(admin.page.locator('[data-role-code="e2e_voider"]')).toContainText("✓ 作废违约");
+      // The new role's column in the role × permission matrix has voiding ticked, nothing else.
+      const cell = (permission: string) =>
+        admin.page.locator(`td[data-role-code="e2e_voider"][data-permission="${permission}"]`);
+      await expect(cell("m1.violation.void")).toHaveAttribute("data-on", "true");
+      await expect(cell("m2.booking.approve")).toHaveAttribute("data-on", "false");
 
       await admin.page.goto("/m1/admin/users?q=student");
       const row = admin.page.locator('[data-username="student"]');

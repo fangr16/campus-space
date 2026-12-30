@@ -1,3 +1,4 @@
+import { RequirePermission } from "@campus/auth";
 import {
   Permission,
   type SettingDto,
@@ -6,7 +7,6 @@ import {
 } from "@campus/contracts";
 import { ZodValidationPipe } from "@campus/nest-common";
 import { BadRequestException, Body, Controller, Get, Param, Put } from "@nestjs/common";
-import { RequirePermission } from "../permissions/permission.guard";
 import { InvalidSettingError, SettingsService } from "./settings.service";
 
 /**

@@ -1,10 +1,11 @@
+import { PERMISSIONS, StaticPermissions } from "@campus/auth";
 import {
   type AdminRoomDetail,
   AdminRule,
+  defaultPermissionsOf,
   INTERNAL_TOKEN_HEADER,
   type JwtPayload,
   NotificationTemplate,
-  Permission,
   Role,
   SCREEN_KEY_HEADER,
 } from "@campus/contracts";
@@ -13,9 +14,7 @@ import { JwtService } from "@nestjs/jwt";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { StaticPermissions } from "../../test/permissions";
 import { createAppModule } from "../app.module";
-import { PERMISSIONS } from "../permissions/permission-client";
 import { PrismaService } from "../prisma/prisma.service";
 
 const options = { jwtSecret: "int-secret-0123456789", internalToken: "int-token", expiresIn: "1h" };
@@ -32,7 +31,10 @@ const token = (sub: string, roles: Role[]) =>
 const MANAGER = token("lay-manager", [Role.ROOM_MANAGER]);
 const STUDENT = token("lay-student", [Role.STUDENT]);
 const PREFIX = "LAY-";
-const permissions = new StaticPermissions({ "lay-manager": [Permission.M1_ROOM_MANAGE] });
+const permissions = new StaticPermissions(
+  { "lay-manager": defaultPermissionsOf(Role.ROOM_MANAGER) },
+  defaultPermissionsOf(Role.STUDENT),
+);
 const DAY = 24 * 3_600_000;
 
 let app: INestApplication;

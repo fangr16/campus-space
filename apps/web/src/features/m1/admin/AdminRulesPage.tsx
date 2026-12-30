@@ -1,13 +1,13 @@
 import { Permission, SettingKey } from "@campus/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App as AntApp, Button, Form, InputNumber, Segmented } from "antd";
+import { useMyPermissions } from "../../../lib/useMyPermissions";
 import { fetchSettings } from "../api";
 import { LoadError } from "../LoadError";
 import { AdminFrame } from "./AdminFrame";
 import { describeAdminError } from "./admin.model";
 import { updateSetting } from "./admin-api";
 import { changedRules, RULE_FIELDS, type RuleValues, ruleValues } from "./rules.model";
-import { useMyPermissions } from "./useMyPermissions";
 
 /**
  * Booking rules for system administrators (REQ-M1-04, 组长 2026-12-23). New values apply to new

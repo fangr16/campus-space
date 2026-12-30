@@ -1,8 +1,11 @@
-import { Internal } from "@campus/auth";
+import { CurrentUser, Internal, PermissionChecker, RequirePermission } from "@campus/auth";
 import {
   type CreateRoleRequest,
   CreateRoleRequestSchema,
   type DeleteRoleResult,
+  type JwtPayload,
+  type MyPermissions,
+  Permission,
   type RoleDto,
   type SetUserRolesRequest,
   SetUserRolesRequestSchema,
@@ -14,13 +17,16 @@ import {
   type UserSummary,
 } from "@campus/contracts";
 import { ZodValidationPipe } from "@campus/nest-common";
-import { Body, Controller, Delete, Get, Param, Post, Put, Query, UseGuards } from "@nestjs/common";
-import { RoleManagerGuard } from "./role-manager.guard";
+import { Body, Controller, Delete, Get, Param, Post, Put, Query } from "@nestjs/common";
 import { RolesService } from "./roles.service";
 
-/** Roles and their permissions, for system administrators (REQ-M1-01, TASK-040). */
+/**
+ * Roles and their permissions, for system administrators (REQ-M1-01, TASK-040). Allowed by the
+ * permission to manage roles, which only administrators hold (REQ-X-07), read from the database
+ * on every call, so someone whose administrator role was just taken away is refused at once.
+ */
 @Controller("roles")
-@UseGuards(RoleManagerGuard)
+@RequirePermission(Permission.ROLE_MANAGE)
 export class RolesController {
   constructor(private readonly roles: RolesService) {}
 
@@ -61,7 +67,7 @@ export class UserRolesController {
 
   /** GET /api/platform/users?q= */
   @Get()
-  @UseGuards(RoleManagerGuard)
+  @RequirePermission(Permission.ROLE_MANAGE)
   search(
     @Query(new ZodValidationPipe(UserSearchQuerySchema)) query: UserSearchQuery,
   ): Promise<UserSummary[]> {
@@ -70,7 +76,7 @@ export class UserRolesController {
 
   /** PUT /api/platform/users/:id/roles  { roles } */
   @Put(":id/roles")
-  @UseGuards(RoleManagerGuard)
+  @RequirePermission(Permission.ROLE_MANAGE)
   setRoles(
     @Param("id") id: string,
     @Body(new ZodValidationPipe(SetUserRolesRequestSchema)) body: SetUserRolesRequest,
@@ -83,5 +89,17 @@ export class UserRolesController {
   @Get("internal/:id/permissions")
   permissions(@Param("id") id: string): Promise<UserPermissions> {
     return this.roles.permissionsOf(id);
+  }
+}
+
+/** What the signed-in person may do, so pages offer only the ways in that work (REQ-X-07). */
+@Controller("me")
+export class MyPermissionsController {
+  constructor(private readonly permissions: PermissionChecker) {}
+
+  /** GET /api/platform/me/permissions */
+  @Get("permissions")
+  async mine(@CurrentUser() user: JwtPayload): Promise<MyPermissions> {
+    return { permissions: await this.permissions.of(user.sub) };
   }
 }

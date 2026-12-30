@@ -1,7 +1,7 @@
-import { AUTH_OPTIONS, type AuthOptions } from "@campus/auth";
 import { INTERNAL_TOKEN_HEADER, UserPermissionsSchema } from "@campus/contracts";
 import { Inject, Injectable } from "@nestjs/common";
 import { z } from "zod";
+import { AUTH_OPTIONS, type AuthOptions } from "./auth-options";
 
 /** Injection token for the port to platform's permission lookup; tests replace it. */
 export const PERMISSIONS = Symbol("PERMISSIONS");
@@ -11,15 +11,15 @@ export interface PermissionClient {
   permissionsOf(userId: string): Promise<string[]>;
 }
 
-/** Platform could not be asked or gave an answer M1 cannot read; management must wait. */
+/** Platform could not be asked or gave an answer the service cannot read; the call must wait. */
 export class PermissionsUnavailableError extends Error {}
 
 const LOOKUP_TIMEOUT_MS = 2_000;
 const ENVELOPE = z.object({ success: z.literal(true), data: UserPermissionsSchema });
 
 /**
- * Asks platform on every management call (组长 2026-12-24: 立刻生效), with the service token.
- * Nothing is cached, so a role or permission removed a moment ago is already refused.
+ * Asks platform on every call that needs a permission (组长 2026-12-24: 立刻生效), with the
+ * service token. Nothing is cached, so a role or permission removed a moment ago is refused.
  */
 @Injectable()
 export class HttpPermissionClient implements PermissionClient {

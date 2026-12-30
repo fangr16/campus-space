@@ -1,13 +1,13 @@
 import { NavLink } from "react-router";
-import { useSession } from "../../lib/app-context";
+import { useMyPermissions } from "../../lib/useMyPermissions";
 import { canDecide, canSubmit } from "./bookings.model";
 import "./bookings.css";
 
 export function BookingNavigation() {
-  const roles = useSession()?.user.roles ?? [];
+  const { permissions } = useMyPermissions();
   return (
     <nav className="booking-nav" aria-label="整教室预约导航">
-      {canSubmit(roles) ? (
+      {canSubmit(permissions) ? (
         <>
           <NavLink to="/m2" end>
             我的申请
@@ -15,7 +15,7 @@ export function BookingNavigation() {
           <NavLink to="/m2/new">新建申请</NavLink>
         </>
       ) : null}
-      {canDecide(roles) ? <NavLink to="/m2/approvals">审批工作台</NavLink> : null}
+      {canDecide(permissions) ? <NavLink to="/m2/approvals">审批工作台</NavLink> : null}
     </nav>
   );
 }

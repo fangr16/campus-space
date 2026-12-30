@@ -1,19 +1,18 @@
 import "./admin.css";
-import type { Permission } from "@campus/contracts";
 import type { ReactNode } from "react";
 import { Link, Navigate } from "react-router";
+import { useMyPermissions } from "../../../lib/useMyPermissions";
 import { LoadError } from "../LoadError";
 import { M1Page } from "../M1Page";
-import { ADMIN_SECTIONS, adminHome, NEED_LABEL } from "./admin.model";
-import { useMyPermissions } from "./useMyPermissions";
+import { ADMIN_SECTIONS, adminHome, type Need, needLabel, needList } from "./admin.model";
 
 interface AdminFrameProps {
   title: ReactNode;
   lede?: ReactNode;
   /** Buttons on the right of the title. */
   actions?: ReactNode;
-  /** What the caller must hold right now to use this page (TASK-040). */
-  need: Permission;
+  /** What the caller must hold right now to use this page; any one of several (REQ-X-07). */
+  need: Need;
   children: ReactNode;
 }
 
@@ -24,14 +23,14 @@ interface AdminFrameProps {
  */
 export function AdminFrame({ title, lede, actions, need, children }: AdminFrameProps) {
   const mine = useMyPermissions();
-  const allowed = mine.has(need);
+  const allowed = mine.hasAny(needList(need));
   const blocked = !mine.ready ? (
     <p className="state">正在确认你的权限…</p>
   ) : mine.error ? (
     <LoadError what="你的权限" error={mine.error} onRetry={mine.refetch} />
   ) : allowed ? null : (
     <p className="state" role="alert">
-      你没有"{NEED_LABEL[need]}"的权限。<Link to="/">回到工作台</Link>
+      你没有"{needLabel(need)}"的权限。<Link to="/">回到工作台</Link>
     </p>
   );
 
@@ -40,7 +39,8 @@ export function AdminFrame({ title, lede, actions, need, children }: AdminFrameP
       <header className="m1-head">
         <div>
           <p className="m1-head__crumb">
-            {ADMIN_SECTIONS.find((s) => s.need === need)?.group === "system"
+            {ADMIN_SECTIONS.find((s) => needList(need).some((p) => s.need.includes(p)))?.group ===
+            "system"
               ? "系统管理"
               : "自习室管理"}
           </p>

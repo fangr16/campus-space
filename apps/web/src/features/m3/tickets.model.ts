@@ -1,4 +1,9 @@
-import type { JwtPayload, RepairTicketDto, TicketEventDto } from "@campus/contracts";
+import {
+  type JwtPayload,
+  Permission,
+  type RepairTicketDto,
+  type TicketEventDto,
+} from "@campus/contracts";
 
 export type TicketAction = "dispatch" | "start" | "complete" | "accept" | "reject";
 
@@ -29,12 +34,13 @@ export const CATEGORY_OPTIONS = [
   { value: "OTHER", label: "其他" },
 ];
 
-type Caller = Pick<JwtPayload, "sub" | "roles">;
+/** Who is looking: their id and the permissions platform reports (REQ-X-07). */
+type Caller = Pick<JwtPayload, "sub"> & { permissions: readonly string[] };
 
-/** Mirrors the service rules: dispatch needs a staff role, work needs the assignee,
+/** Mirrors the service rules: dispatch needs m3.ticket.dispatch, work needs the assignee,
  * acceptance needs the reporter. The server re-checks every one of these. */
 export function availableActions(ticket: RepairTicketDto, caller: Caller): TicketAction[] {
-  const staff = caller.roles.includes("maintainer") || caller.roles.includes("admin");
+  const staff = caller.permissions.includes(Permission.M3_TICKET_DISPATCH);
   const assigned = ticket.assigneeId === caller.sub;
   const reporter = ticket.reporterId === caller.sub;
   const actions: TicketAction[] = [];

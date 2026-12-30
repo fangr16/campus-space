@@ -4,8 +4,11 @@ import {
   ADMIN_ROLE,
   BUILT_IN_ROLES,
   CreateRoleRequestSchema,
+  DEFAULT_GRANTS,
   DeleteRoleResultSchema,
+  defaultPermissionsOf,
   GRANTABLE_PERMISSIONS,
+  PERMISSION_GROUPS,
   PERMISSION_LABELS,
   Permission,
   SetUserRolesRequestSchema,
@@ -20,18 +23,55 @@ const role = {
   permissions: [Permission.M1_ROOM_MANAGE],
 };
 
-describe("permissions (TASK-040)", () => {
-  it("grants the four M1 permissions and never role management", () => {
-    expect([...GRANTABLE_PERMISSIONS]).toEqual([
-      Permission.M1_ROOM_MANAGE,
-      Permission.M1_VIOLATION_VOID,
-      Permission.M1_RULES_MANAGE,
-      Permission.M1_STATS_READ,
-    ]);
-    expect(GRANTABLE_PERMISSIONS).not.toContain(Permission.ROLE_MANAGE);
-    for (const permission of Object.values(Permission)) {
+describe("permission catalogue (REQ-X-07, TASK-087)", () => {
+  const all = Object.values(Permission);
+
+  it("names every permission module.resource.operation and labels each one", () => {
+    for (const permission of all) {
+      expect(permission).toMatch(/^(m1|m2|m3|platform)\.[a-z_]+\.[a-z_]+$/);
       expect(PERMISSION_LABELS[permission]).toBeTruthy();
     }
+    expect(all).toHaveLength(16);
+  });
+
+  it("puts each permission in exactly one module group, groups in module order", () => {
+    expect(PERMISSION_GROUPS.map((g) => g.module)).toEqual(["m1", "m2", "m3", "platform"]);
+    const grouped = PERMISSION_GROUPS.flatMap((g) => g.permissions);
+    expect([...grouped].sort()).toEqual([...all].sort());
+    for (const group of PERMISSION_GROUPS) {
+      expect(group.permissions.every((p) => p.startsWith(`${group.module}.`))).toBe(true);
+    }
+  });
+
+  it("lets every permission be granted except managing roles, which stays with administrators", () => {
+    expect(GRANTABLE_PERMISSIONS).not.toContain(Permission.ROLE_MANAGE);
+    expect([...GRANTABLE_PERMISSIONS, Permission.ROLE_MANAGE].sort()).toEqual([...all].sort());
+  });
+
+  it("gives the built-in roles what they could do before, and nothing to administrators by list", () => {
+    expect(DEFAULT_GRANTS[Permission.M1_RESERVATION_CREATE]).toEqual([Role.STUDENT]);
+    expect(DEFAULT_GRANTS[Permission.M2_BOOKING_APPROVE]).toEqual([Role.APPROVER]);
+    expect(DEFAULT_GRANTS[Permission.M2_BOOKING_APPLY]).toEqual([Role.APPROVER, Role.ROOM_MANAGER]);
+    expect(DEFAULT_GRANTS[Permission.M3_TICKET_DISPATCH]).toEqual([Role.MAINTAINER]);
+    expect(DEFAULT_GRANTS[Permission.M3_TICKET_REPORT]).toEqual(
+      Object.values(Role).filter((r) => r !== Role.ADMIN),
+    );
+    expect(DEFAULT_GRANTS[Permission.ROLE_MANAGE]).toEqual([]);
+    // Administrators hold everything without being listed (see ADMIN_ROLE).
+    for (const permission of all) expect(DEFAULT_GRANTS[permission]).not.toContain(Role.ADMIN);
+  });
+
+  it("lists what each built-in role holds by default, everything for administrators", () => {
+    expect(defaultPermissionsOf(Role.STUDENT)).toEqual([
+      Permission.M1_RESERVATION_CREATE,
+      Permission.M3_TICKET_REPORT,
+    ]);
+    expect(defaultPermissionsOf(Role.OPS_MANAGER)).toEqual([
+      Permission.M1_ROOM_READ_ALL,
+      Permission.M1_STATS_READ,
+      Permission.M3_TICKET_REPORT,
+    ]);
+    expect(defaultPermissionsOf(Role.ADMIN)).toEqual(Object.values(Permission));
   });
 
   it("knows the six built-in roles and that admin is one of them", () => {

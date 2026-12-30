@@ -1,4 +1,6 @@
+import { PERMISSIONS, PermissionsUnavailableError, StaticPermissions } from "@campus/auth";
 import {
+  defaultPermissionsOf,
   type JwtPayload,
   NO_OUTCOMES,
   type OutcomeCounts,
@@ -12,10 +14,8 @@ import { JwtService } from "@nestjs/jwt";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { StaticPermissions } from "../../test/permissions";
 import { createAppModule } from "../app.module";
 import { CLOCK } from "../clock";
-import { PERMISSIONS, PermissionsUnavailableError } from "../permissions/permission-client";
 import { PrismaService } from "../prisma/prisma.service";
 
 const options = { jwtSecret: "int-secret-0123456789", internalToken: "int-token", expiresIn: "1h" };
@@ -31,10 +31,13 @@ const token = (sub: string, roles: Role[]) =>
 
 const OPS = token("sta-ops", [Role.OPS_MANAGER]);
 const MANAGER = token("sta-manager", [Role.ROOM_MANAGER]);
-const permissions = new StaticPermissions({
-  "sta-ops": [Permission.M1_STATS_READ],
-  "sta-manager": [Permission.M1_ROOM_MANAGE, Permission.M1_VIOLATION_VOID],
-});
+const permissions = new StaticPermissions(
+  {
+    "sta-ops": [Permission.M1_STATS_READ],
+    "sta-manager": defaultPermissionsOf(Role.ROOM_MANAGER),
+  },
+  defaultPermissionsOf(Role.STUDENT),
+);
 const PREFIX = "STA-";
 const BUILDING = "统计测试楼";
 const ELSEWHERE = "别的统计楼";

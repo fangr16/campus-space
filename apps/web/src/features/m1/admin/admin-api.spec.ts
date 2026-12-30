@@ -74,9 +74,7 @@ describe("management calls", () => {
 });
 
 describe("role calls", () => {
-  it("asks M1 for the caller's permissions and platform for roles and users", async () => {
-    await calls.fetchMyPermissions();
-    expect(pathOf(api.get)).toBe("/api/m1/me/permissions");
+  it("asks platform for roles and users", async () => {
     await calls.fetchRoles();
     expect(pathOf(api.get)).toBe("/api/platform/roles");
     await calls.searchUsers("张 三");

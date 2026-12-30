@@ -1,3 +1,4 @@
+import type { PermissionChecker } from "@campus/auth";
 import { type JwtPayload, type PowerOutletDto, Role, type RoomDto } from "@campus/contracts";
 import { NotFoundException } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
@@ -81,6 +82,7 @@ function serviceWith(rooms: RoomDto[]) {
     service: new RoomsService(
       repo as unknown as RoomsRepository,
       settings as unknown as SettingsService,
+      { has: async () => false } as unknown as PermissionChecker,
     ),
     repo,
   };

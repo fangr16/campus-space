@@ -8,7 +8,6 @@ import {
   type CreateRoleRequest,
   DeleteRoleResultSchema,
   HoursImpactSchema,
-  MyPermissionsSchema,
   RoleDtoSchema,
   type RoomInput,
   type RoomLayoutRequest,
@@ -108,11 +107,6 @@ export function fetchRoomStats(id: string, query: RoomStatsQuery) {
 /** System administrators only (组长 2026-12-23). */
 export function updateSetting(key: string, value: string) {
   return api.put(`/api/m1/settings/${encodeURIComponent(key)}`, SettingDtoSchema, { value });
-}
-
-/** What the caller may manage in M1 right now (TASK-040). */
-export function fetchMyPermissions() {
-  return api.get("/api/m1/me/permissions", MyPermissionsSchema);
 }
 
 /* Roles live in platform; only system administrators get past its checks (REQ-M1-01). */

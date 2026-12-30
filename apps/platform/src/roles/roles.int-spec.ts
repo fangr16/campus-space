@@ -136,6 +136,37 @@ describe("role management (REQ-M1-01, TASK-040)", () => {
     expect(after).toBe(1);
   });
 
+  it("grants any module's permission to a created role, never role management (REQ-X-07)", async () => {
+    await request(server())
+      .post("/api/platform/roles")
+      .set("Authorization", asAdmin())
+      .send({
+        code: "rl_dorm",
+        name: "宿管审批员",
+        description: null,
+        permissions: [Permission.M2_BOOKING_APPROVE, Permission.M3_TICKET_DISPATCH],
+      })
+      .expect(201);
+    const holder = await user("dorm", ["rl_dorm"]);
+    const mine = await request(server())
+      .get("/api/platform/me/permissions")
+      .set("Authorization", `Bearer ${tokenFor(holder.id, ["rl_dorm"])}`)
+      .expect(200);
+    expect(mine.body.data).toEqual({
+      permissions: [Permission.M2_BOOKING_APPROVE, Permission.M3_TICKET_DISPATCH],
+    });
+    await request(server())
+      .put("/api/platform/roles/rl_dorm")
+      .set("Authorization", asAdmin())
+      .send({ name: "宿管", description: null, permissions: [Permission.ROLE_MANAGE] })
+      .expect(400);
+    // The holder may not manage roles either: that permission belongs to administrators only.
+    await request(server())
+      .get("/api/platform/roles")
+      .set("Authorization", `Bearer ${tokenFor(holder.id, ["rl_dorm"])}`)
+      .expect(403);
+  });
+
   it("keeps built-in roles named and in place, and the administrator role whole", async () => {
     const send = (method: "put" | "delete", code: string, body?: object) =>
       request(server())

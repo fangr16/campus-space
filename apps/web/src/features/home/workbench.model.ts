@@ -11,6 +11,7 @@ import {
   sumRooms,
   totalOf,
 } from "@campus/contracts";
+import { ROOM_READERS, VIOLATION_READERS } from "../m1/admin/admin.model";
 import { checkInState, groupReservations } from "../m1/my-reservations.model";
 
 /* The workbench (REQ-M1-14, TASK-085): which cards a person sees and what each one counts. */
@@ -29,29 +30,31 @@ export type CardKey =
   | "myTickets"
   | "messages";
 
-const has = (list: readonly string[], item: string) => list.includes(item);
-
 /**
  * The cards in the order 组长 approved on 2026-12-24: work with a deadline first (approvals
  * expire, tickets escalate), then room management, statistics, system management and the
- * student's own cards; messages for everyone. M2 and M3 still go by token roles, M1 by the
- * permissions platform reports now.
+ * student's own cards; messages for everyone. Every card follows a permission platform reports
+ * now, never a role name (REQ-X-07).
  */
-export function workbenchCards(
-  roles: readonly string[],
-  permissions: readonly string[],
-): CardKey[] {
-  const admin = has(roles, Role.ADMIN);
+export function workbenchCards(permissions: readonly string[]): CardKey[] {
+  const any = (wanted: readonly Permission[]) => wanted.some((p) => permissions.includes(p));
   const cards: CardKey[] = [];
-  if (admin || has(roles, Role.APPROVER)) cards.push("approvals");
-  if (admin || has(roles, Role.APPROVER) || has(roles, Role.ROOM_MANAGER)) cards.push("myBookings");
-  if (admin || has(roles, Role.MAINTAINER)) cards.push("tickets");
-  if (has(permissions, Permission.M1_ROOM_MANAGE)) cards.push("rooms");
-  if (has(permissions, Permission.M1_VIOLATION_VOID)) cards.push("violations");
-  if (has(permissions, Permission.M1_STATS_READ)) cards.push("stats");
-  if (has(permissions, Permission.ROLE_MANAGE)) cards.push("system");
-  if (has(roles, Role.STUDENT))
-    cards.push("nextReservation", "findSeat", "myViolations", "myTickets");
+  if (any([Permission.M2_BOOKING_APPROVE])) cards.push("approvals");
+  if (any([Permission.M2_BOOKING_APPLY])) cards.push("myBookings");
+  if (
+    any([Permission.M3_TICKET_DISPATCH, Permission.M3_TICKET_WORK, Permission.M3_TICKET_READ_ALL])
+  )
+    cards.push("tickets");
+  if (any(ROOM_READERS)) cards.push("rooms");
+  if (any(VIOLATION_READERS)) cards.push("violations");
+  if (any([Permission.M1_STATS_READ])) cards.push("stats");
+  if (any([Permission.ROLE_MANAGE])) cards.push("system");
+  if (any([Permission.M1_RESERVATION_CREATE])) {
+    cards.push("nextReservation", "findSeat", "myViolations");
+    // One's own repair reports sit with the student's cards, as approved; staff who report too
+    // reach them from the header's M3 link.
+    if (any([Permission.M3_TICKET_REPORT])) cards.push("myTickets");
+  }
   cards.push("messages");
   return cards;
 }

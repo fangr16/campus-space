@@ -1,4 +1,4 @@
-import { ErrorCode } from "@campus/contracts";
+import { ErrorCode, Permission } from "@campus/contracts";
 import { describe, expect, it } from "vitest";
 import { ApiClientError } from "../../lib/api-client";
 import {
@@ -18,15 +18,14 @@ describe("booking actions", () => {
       Object.keys(STATUS_LABEL).filter((s) => canCancel(s as keyof typeof STATUS_LABEL)),
     ).toEqual(["PENDING", "APPROVED"]);
   });
-  it("matches the roles allowed by the M2 endpoints", () => {
-    expect(canSubmit(["room_manager"])).toBe(true);
-    expect(canDecide(["room_manager"])).toBe(false);
-    for (const role of ["approver", "admin"]) {
-      expect(canSubmit([role])).toBe(true);
-      expect(canDecide([role])).toBe(true);
-    }
-    expect(canSubmit(["student"])).toBe(false);
-    expect(canDecide(["student"])).toBe(false);
+  it("matches the permissions the M2 endpoints require", () => {
+    expect(canSubmit([Permission.M2_BOOKING_APPLY])).toBe(true);
+    expect(canDecide([Permission.M2_BOOKING_APPLY])).toBe(false);
+    expect(canDecide([Permission.M2_BOOKING_APPROVE])).toBe(true);
+    expect(canSubmit([Permission.M2_BOOKING_APPROVE])).toBe(false);
+    // Role names decide nothing any more (REQ-X-07).
+    expect(canSubmit(["room_manager", "admin"])).toBe(false);
+    expect(canDecide(["approver"])).toBe(false);
   });
   it("requires a nonblank rejection comment and trims optional approval comments", () => {
     expect(decisionInput("REJECTED", "  ")).toBeNull();

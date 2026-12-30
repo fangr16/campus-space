@@ -1,12 +1,16 @@
-import { type AdminViolation, type JwtPayload, Permission, Role } from "@campus/contracts";
+import { PERMISSIONS, StaticPermissions } from "@campus/auth";
+import {
+  type AdminViolation,
+  defaultPermissionsOf,
+  type JwtPayload,
+  Role,
+} from "@campus/contracts";
 import type { INestApplication } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { StaticPermissions } from "../../test/permissions";
 import { createAppModule } from "../app.module";
-import { PERMISSIONS } from "../permissions/permission-client";
 import { PrismaService } from "../prisma/prisma.service";
 
 const options = { jwtSecret: "int-secret-0123456789", internalToken: "int-token", expiresIn: "1h" };
@@ -17,9 +21,10 @@ const token = (sub: string, displayName: string, roles: Role[]) =>
 const MANAGER = token("vio-manager", "李老师", [Role.ROOM_MANAGER]);
 const ZHANG = token("vio-zhang", "张同学", [Role.STUDENT]);
 const PREFIX = "VIO-";
-const permissions = new StaticPermissions({
-  "vio-manager": [Permission.M1_ROOM_MANAGE, Permission.M1_VIOLATION_VOID],
-});
+const permissions = new StaticPermissions(
+  { "vio-manager": defaultPermissionsOf(Role.ROOM_MANAGER) },
+  defaultPermissionsOf(Role.STUDENT),
+);
 const HOUR = 3_600_000;
 
 /** The Shanghai calendar day `days` days from now, and `hour`:00 on it. */

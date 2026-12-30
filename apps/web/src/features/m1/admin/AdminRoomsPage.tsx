@@ -3,11 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Button, Input } from "antd";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { useMyPermissions } from "../../../lib/useMyPermissions";
 import { LoadError } from "../LoadError";
 import { AdminFrame } from "./AdminFrame";
-import { matchRoom } from "./admin.model";
+import { matchRoom, ROOM_READERS } from "./admin.model";
 import { adminKeys, fetchAdminRooms } from "./admin-api";
-import { useMyPermissions } from "./useMyPermissions";
 
 /**
  * Every room for its managers (REQ-M1-02, TASK-014), retired ones last, with what still needs
@@ -16,7 +16,8 @@ import { useMyPermissions } from "./useMyPermissions";
 export function AdminRoomsPage() {
   const navigate = useNavigate();
   const [keyword, setKeyword] = useState("");
-  const allowed = useMyPermissions().has(Permission.M1_ROOM_MANAGE);
+  const mine = useMyPermissions();
+  const allowed = mine.hasAny(ROOM_READERS);
   const rooms = useQuery({
     queryKey: adminKeys.rooms,
     queryFn: fetchAdminRooms,
@@ -27,7 +28,7 @@ export function AdminRoomsPage() {
   return (
     <AdminFrame
       title="管理自习室"
-      need={Permission.M1_ROOM_MANAGE}
+      need={ROOM_READERS}
       lede="新建自习室，摆座位和插座，配签到屏幕。改动保存后学生马上能看到。"
       actions={
         <div className="admin-head-actions">
@@ -38,9 +39,11 @@ export function AdminRoomsPage() {
             onChange={(event) => setKeyword(event.target.value)}
             className="admin-search"
           />
-          <Button type="primary" onClick={() => navigate("/m1/admin/rooms/new")}>
-            新建自习室
-          </Button>
+          {mine.has(Permission.M1_ROOM_MANAGE) ? (
+            <Button type="primary" onClick={() => navigate("/m1/admin/rooms/new")}>
+              新建自习室
+            </Button>
+          ) : null}
         </div>
       }
     >
