@@ -7,7 +7,8 @@ ARG NODE_IMAGE=node:24-alpine
 
 FROM ${NODE_IMAGE} AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=1
-RUN corepack enable
+# Prisma picks its query engine by the OpenSSL it finds, at generate time and at run time.
+RUN apk add --no-cache openssl && corepack enable
 WORKDIR /repo
 
 FROM base AS build
@@ -29,7 +30,7 @@ ARG GIT_TAG=untagged
 ARG BUILD_TIME=unknown
 ENV NODE_ENV=production GIT_SHA=${GIT_SHA} GIT_TAG=${GIT_TAG} BUILD_TIME=${BUILD_TIME}
 WORKDIR /app
-RUN addgroup -S app && adduser -S app -G app
+RUN apk add --no-cache openssl && addgroup -S app && adduser -S app -G app
 COPY --from=build --chown=app:app /out ./
 USER app
 EXPOSE 3000

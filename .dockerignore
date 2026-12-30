@@ -1,0 +1,17 @@
+# Images are built from a clean source tree: dependencies, build output and generated clients are
+# produced inside the image, and local secrets never enter the build context.
+**/node_modules
+**/dist
+**/generated
+**/.turbo
+**/coverage
+**/reports
+**/.stryker-tmp
+**/*.tsbuildinfo
+**/playwright-report
+**/test-results
+.git
+.env
+.env.*
+!.env.example
+*.log
