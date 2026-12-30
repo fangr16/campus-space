@@ -1,6 +1,8 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { PERMISSIONS, StaticPermissions } from "@campus/auth";
 import {
+  defaultPermissionsOf,
   type JwtPayload,
   Role,
   type RoomBlockRequest,
@@ -78,6 +80,17 @@ beforeAll(async () => {
   })
     .overrideProvider(SEAT_BLOCKER)
     .useValue(blocker)
+    // Platform's answer for each test user: what their built-in role holds by default (REQ-X-07).
+    .overrideProvider(PERMISSIONS)
+    .useValue(
+      new StaticPermissions({
+        [`user-${Role.ADMIN}`]: defaultPermissionsOf(Role.ADMIN),
+        [`user-${Role.MAINTAINER}`]: defaultPermissionsOf(Role.MAINTAINER),
+        worker: defaultPermissionsOf(Role.MAINTAINER),
+        [`user-${Role.STUDENT}`]: defaultPermissionsOf(Role.STUDENT),
+        other: defaultPermissionsOf(Role.STUDENT),
+      }),
+    )
     .compile();
   app = moduleRef.createNestApplication();
   app.setGlobalPrefix("api/m3");

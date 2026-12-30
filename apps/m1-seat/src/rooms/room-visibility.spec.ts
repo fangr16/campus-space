@@ -1,48 +1,60 @@
-import { type JwtPayload, Role } from "@campus/contracts";
+import { type JwtPayload, Permission } from "@campus/contracts";
+import { ServiceUnavailableException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
-import {
-  canSeeRoom,
-  clockToMinutes,
-  isWithinOpeningHours,
-  roomVisibilityFor,
-} from "./room-visibility";
+import { canSeeRoom, clockToMinutes, isWithinOpeningHours, visibilityOf } from "./room-visibility";
 
-const user = (roles: Role[], departmentId: string | null): JwtPayload => ({
+const user = (departmentId: string | null): JwtPayload => ({
   sub: "u",
   username: "u",
   displayName: "U",
-  roles,
+  // Roles in the token decide nothing any more (REQ-X-07); only the permission counts.
+  roles: ["admin"],
   departmentId,
 });
+const holding = (...held: string[]) => ({
+  has: async (_id: string, permission: Permission) => held.includes(permission),
+});
 
-describe("roomVisibilityFor", () => {
-  it("lets room managers, ops managers and admins see every room", () => {
-    for (const role of [Role.ROOM_MANAGER, Role.OPS_MANAGER, Role.ADMIN]) {
-      expect(roomVisibilityFor(user([role], null))).toEqual({ all: true });
-    }
-  });
-
-  it("limits a student to campus rooms plus their own department", () => {
-    expect(roomVisibilityFor(user([Role.STUDENT], "CS"))).toEqual({
-      all: false,
-      departmentIds: ["CS"],
+describe("visibilityOf (REQ-X-07)", () => {
+  it("lets a holder of m1.room.read_all see every room", async () => {
+    await expect(visibilityOf(holding(Permission.M1_ROOM_READ_ALL), user(null))).resolves.toEqual({
+      all: true,
     });
   });
 
-  it("gives a student without a department only campus rooms", () => {
-    expect(roomVisibilityFor(user([Role.STUDENT], null))).toEqual({
+  it("limits everyone else to campus rooms plus their own department, whatever their roles", async () => {
+    await expect(visibilityOf(holding(), user("CS"))).resolves.toEqual({
+      all: false,
+      departmentIds: ["CS"],
+    });
+    await expect(visibilityOf(holding(), user(null))).resolves.toEqual({
       all: false,
       departmentIds: [],
     });
   });
 
-  it("treats a mixed-role user by the strongest role", () => {
-    expect(roomVisibilityFor(user([Role.STUDENT, Role.ADMIN], "CS"))).toEqual({ all: true });
+  it("falls back to what everyone sees when platform cannot answer, and lets real bugs through", async () => {
+    const down = {
+      has: async () => {
+        throw new ServiceUnavailableException();
+      },
+    };
+    await expect(visibilityOf(down, user("CS"))).resolves.toEqual({
+      all: false,
+      departmentIds: ["CS"],
+    });
+    const bug = new TypeError("bug");
+    const broken = {
+      has: async () => {
+        throw bug;
+      },
+    };
+    await expect(visibilityOf(broken, user("CS"))).rejects.toBe(bug);
   });
 });
 
 describe("canSeeRoom", () => {
-  const cs = roomVisibilityFor(user([Role.STUDENT], "CS"));
+  const cs = { all: false as const, departmentIds: ["CS"] };
 
   it("allows campus-wide rooms for everyone", () => {
     expect(canSeeRoom(cs, null)).toBe(true);

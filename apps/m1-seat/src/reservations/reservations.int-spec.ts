@@ -1,20 +1,28 @@
-import { INTERNAL_TOKEN_HEADER, type JwtPayload, Permission, Role } from "@campus/contracts";
+import { PERMISSIONS, StaticPermissions } from "@campus/auth";
+import {
+  defaultPermissionsOf,
+  INTERNAL_TOKEN_HEADER,
+  type JwtPayload,
+  Permission,
+  Role,
+} from "@campus/contracts";
 import type { INestApplication } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { StaticPermissions } from "../../test/permissions";
 import { createAppModule } from "../app.module";
 import { CheckInRepository } from "../check-in/check-in.repository";
-import { PERMISSIONS } from "../permissions/permission-client";
 import { PrismaService } from "../prisma/prisma.service";
 import { RemindersRepository } from "../reminders/reminders.repository";
 import { CheckedInError, NotBookedError, ReservationsRepository } from "./reservations.repository";
 
 const options = { jwtSecret: "int-secret-0123456789", internalToken: "int-token", expiresIn: "1h" };
 const jwt = new JwtService({ secret: options.jwtSecret });
-const permissions = new StaticPermissions({ admin: [Permission.M1_RULES_MANAGE] });
+const permissions = new StaticPermissions(
+  { admin: defaultPermissionsOf(Role.ADMIN) },
+  defaultPermissionsOf(Role.STUDENT),
+);
 const token = (sub: string, roles: Role[] = [Role.STUDENT]) =>
   jwt.sign({
     sub,
@@ -154,6 +162,15 @@ describe("POST /api/m1/reservations", () => {
       source: "M1_RESERVATION",
       refId: res.body.data.id,
     });
+  });
+
+  it("refuses a booking from someone without m1.reservation.create, whatever the token says (REQ-X-07)", async () => {
+    // The token claims the student role; only the permission platform reports counts.
+    permissions.grant("no-booking", [Permission.M1_STATS_READ]);
+    await post("no-booking", { seatId: seatA, ...tomorrowWindow(5, 1) }).expect(403);
+    permissions.grant("no-booking", [Permission.M1_RESERVATION_CREATE]);
+    const res = await post("no-booking", { seatId: seatA, ...tomorrowWindow(5, 1) }).expect(201);
+    await remove("no-booking", res.body.data.id).expect(200);
   });
 
   it("rejects a non-whole-hour window with the rule name in details", async () => {

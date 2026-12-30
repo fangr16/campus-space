@@ -3,10 +3,10 @@ import { APP_GUARD } from "@nestjs/core";
 import { JwtModule, type JwtSignOptions } from "@nestjs/jwt";
 import { AUTH_OPTIONS, type AuthOptions } from "./auth-options";
 import { JwtAuthGuard } from "./jwt-auth.guard";
-import { RolesGuard } from "./roles.guard";
 
 /**
- * Import once per service. Installs deny-by-default authentication and role checks.
+ * Import once per service. Installs deny-by-default authentication; who may do what is decided
+ * by permissions (PermissionsModule, `@RequirePermission`), never by role names.
  * platform additionally uses the exported JwtModule to sign tokens.
  */
 @Module({})
@@ -26,7 +26,6 @@ export class AuthModule {
       providers: [
         { provide: AUTH_OPTIONS, useValue: options },
         { provide: APP_GUARD, useClass: JwtAuthGuard },
-        { provide: APP_GUARD, useClass: RolesGuard },
       ],
       exports: [AUTH_OPTIONS, JwtModule],
     };

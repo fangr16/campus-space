@@ -1,19 +1,28 @@
-import { type JwtPayload, Role } from "@campus/contracts";
+import type { PermissionChecker } from "@campus/auth";
+import { type JwtPayload, Permission } from "@campus/contracts";
+import { ServiceUnavailableException } from "@nestjs/common";
 
 /**
- * Which rooms a caller may see (REQ-M1-02): staff roles see every room; everyone else sees
- * campus-wide rooms plus the rooms of their own department.
+ * Which rooms a caller may see (REQ-M1-02): holders of `m1.room.read_all` see every room
+ * (REQ-X-07); everyone else sees campus-wide rooms plus the rooms of their own department.
  */
 export type RoomVisibility = { all: true } | { all: false; departmentIds: string[] };
 
-const SEES_ALL_ROOMS: ReadonlySet<string> = new Set<string>([
-  Role.ROOM_MANAGER,
-  Role.OPS_MANAGER,
-  Role.ADMIN,
-]);
-
-export function roomVisibilityFor(user: JwtPayload): RoomVisibility {
-  if (user.roles.some((role) => SEES_ALL_ROOMS.has(role))) return { all: true };
+/**
+ * The caller's visibility, asking platform for the permission. When platform cannot answer the
+ * caller sees what everyone sees: listing rooms keeps working and nothing private shows.
+ */
+export async function visibilityOf(
+  permissions: Pick<PermissionChecker, "has">,
+  user: JwtPayload,
+): Promise<RoomVisibility> {
+  let seesAll = false;
+  try {
+    seesAll = await permissions.has(user.sub, Permission.M1_ROOM_READ_ALL);
+  } catch (error: unknown) {
+    if (!(error instanceof ServiceUnavailableException)) throw error;
+  }
+  if (seesAll) return { all: true };
   return { all: false, departmentIds: user.departmentId ? [user.departmentId] : [] };
 }
 

@@ -1,4 +1,4 @@
-import { CurrentUser } from "@campus/auth";
+import { CurrentUser, RequirePermission } from "@campus/auth";
 import {
   type CreateReservationRequest,
   CreateReservationRequestSchema,
@@ -8,18 +8,23 @@ import {
   type NextSlot,
   type NextSlotQuery,
   NextSlotQuerySchema,
+  Permission,
   type ReservationDto,
 } from "@campus/contracts";
 import { ZodValidationPipe } from "@campus/nest-common";
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query } from "@nestjs/common";
 import { ReservationsService } from "./reservations.service";
 
-/** Any signed-in user may reserve; visibility of the room is enforced by the service. */
+/**
+ * Booking needs `m1.reservation.create` (REQ-X-07); one's own reservations need nothing more.
+ * Visibility of the room is enforced by the service.
+ */
 @Controller("reservations")
 export class ReservationsController {
   constructor(private readonly reservations: ReservationsService) {}
 
   /** POST /api/m1/reservations  { seatId, from, to } */
+  @RequirePermission(Permission.M1_RESERVATION_CREATE)
   @Post()
   @HttpCode(201)
   create(

@@ -1,5 +1,10 @@
-import type { JwtPayload, RepairTicketDto } from "@campus/contracts";
-import { BadGatewayException, BadRequestException } from "@nestjs/common";
+import type { PermissionChecker } from "@campus/auth";
+import { type JwtPayload, Permission, type RepairTicketDto } from "@campus/contracts";
+import {
+  BadGatewayException,
+  BadRequestException,
+  ServiceUnavailableException,
+} from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
 import { MasterDataRepository } from "./master-data.repository";
 import { TicketsRepository } from "./tickets.repository";
@@ -29,13 +34,21 @@ function setup() {
     reject: vi.fn().mockResolvedValue(ticket),
     events: vi.fn().mockResolvedValue([]),
   };
+  // Only "auditor" holds m3.ticket.read_all; roles in the token decide nothing (REQ-X-07).
+  const permissions = {
+    has: vi.fn(
+      async (id: string, p: string) => id === "auditor" && p === Permission.M3_TICKET_READ_ALL,
+    ),
+  };
   return {
     service: new TicketsService(
       master as unknown as MasterDataRepository,
       tickets as unknown as TicketsRepository,
+      permissions as unknown as PermissionChecker,
     ),
     master,
     tickets,
+    permissions,
   };
 }
 
@@ -122,14 +135,24 @@ describe("TicketsService", () => {
     ]);
   });
 
-  it("scopes the ticket list to the caller unless they are an admin", async () => {
+  it("scopes the ticket list to the caller unless they hold m3.ticket.read_all", async () => {
     const { service, tickets } = setup();
-    await service.list(user);
     await service.list({ ...user, roles: ["admin"] });
+    await service.list({ ...user, sub: "auditor" });
     expect(tickets.list.mock.calls).toEqual([
       ["reporter", false],
-      ["reporter", true],
+      ["auditor", true],
     ]);
+  });
+
+  it("shows a reporter their own tickets while platform cannot say, and lets real bugs through", async () => {
+    const { service, tickets, permissions } = setup();
+    permissions.has.mockRejectedValueOnce(new ServiceUnavailableException());
+    await service.list({ ...user, sub: "auditor" });
+    expect(tickets.list.mock.calls).toEqual([["auditor", false]]);
+    const bug = new TypeError("bug");
+    permissions.has.mockRejectedValueOnce(bug);
+    await expect(service.list(user)).rejects.toBe(bug);
   });
 
   it("passes the reporter, rating and rework reason to the repository", async () => {
@@ -140,13 +163,13 @@ describe("TicketsService", () => {
     expect(tickets.reject.mock.calls).toEqual([["ticket", "reporter", "still broken"]]);
   });
 
-  it("grants admin history access while keeping the caller identity", async () => {
+  it("opens every history to holders of m3.ticket.read_all, keeping the caller identity", async () => {
     const { service, tickets } = setup();
-    await service.events(user, "ticket");
     await service.events({ ...user, roles: ["admin"] }, "ticket");
+    await service.events({ ...user, sub: "auditor" }, "ticket");
     expect(tickets.events.mock.calls).toEqual([
       ["ticket", "reporter", false],
-      ["ticket", "reporter", true],
+      ["ticket", "auditor", true],
     ]);
   });
 });

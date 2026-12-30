@@ -1,4 +1,5 @@
-import { type JwtPayload, Role } from "@campus/contracts";
+import { PERMISSIONS, StaticPermissions } from "@campus/auth";
+import { defaultPermissionsOf, type JwtPayload, Role } from "@campus/contracts";
 import type { INestApplication } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { Test } from "@nestjs/testing";
@@ -32,7 +33,10 @@ let bareSeatId: string;
 beforeAll(async () => {
   const moduleRef = await Test.createTestingModule({
     imports: [createAppModule(options)],
-  }).compile();
+  })
+    .overrideProvider(PERMISSIONS)
+    .useValue(new StaticPermissions({}, defaultPermissionsOf(Role.STUDENT)))
+    .compile();
   app = moduleRef.createNestApplication();
   app.setGlobalPrefix("api/m1");
   await app.init();

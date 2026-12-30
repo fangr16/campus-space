@@ -29,7 +29,8 @@
     "@nestjs/core": "catalog:",
     "@nestjs/jwt": "catalog:",
     "reflect-metadata": "catalog:",
-    "rxjs": "catalog:"
+    "rxjs": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@stryker-mutator/core": "catalog:",

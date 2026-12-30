@@ -1,11 +1,7 @@
-import type { JwtPayload, Role } from "@campus/contracts";
+import type { JwtPayload } from "@campus/contracts";
 import { createParamDecorator, type ExecutionContext, SetMetadata } from "@nestjs/common";
 
-export const ROLES_KEY = "campus:roles";
 export const INTERNAL_KEY = "campus:internal";
-
-/** Restricts a route to callers holding at least one of the given roles. */
-export const Roles = (...roles: Role[]) => SetMetadata(ROLES_KEY, roles);
 
 /** Allows service-to-service calls authenticated with the internal token header. */
 export const Internal = () => SetMetadata(INTERNAL_KEY, true);

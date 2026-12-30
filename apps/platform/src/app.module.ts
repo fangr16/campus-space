@@ -1,4 +1,4 @@
-import { AuthModule, authOptionsFromEnv } from "@campus/auth";
+import { AuthModule, authOptionsFromEnv, PermissionsModule } from "@campus/auth";
 import { CommonModule } from "@campus/nest-common";
 import { Module } from "@nestjs/common";
 import { PlatformAuthModule } from "./auth/auth.module";
@@ -6,6 +6,7 @@ import { NotificationsModule } from "./notifications/notifications.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { PrismaService } from "./prisma/prisma.service";
 import { RolesModule } from "./roles/roles.module";
+import { RolesRepository } from "./roles/roles.repository";
 import { UsersModule } from "./users/users.module";
 
 export const SERVICE_NAME = "platform";
@@ -26,6 +27,8 @@ export function createAppModule(options = authOptionsFromEnv()) {
         },
       }),
       AuthModule.forRoot(options),
+      // Platform holds the roles itself, so it answers permission checks from its own database.
+      PermissionsModule.forRoot({ client: RolesRepository }),
       UsersModule,
       PlatformAuthModule,
       NotificationsModule,

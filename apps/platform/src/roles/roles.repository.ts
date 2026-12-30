@@ -169,14 +169,6 @@ export class RolesRepository {
     return [...new Set(codes)].sort();
   }
 
-  /** Only active administrators manage roles; checked against the database on every call. */
-  async isRoleManager(userId: string): Promise<boolean> {
-    const count = await this.prisma.user.count({
-      where: { id: userId, isActive: true, roles: { some: { role: { code: ADMIN_ROLE } } } },
-    });
-    return count > 0;
-  }
-
   /** Links the permissions to the role, creating permission rows that do not exist yet. */
   private async grant(tx: Tx, roleId: string, codes: readonly string[]): Promise<void> {
     for (const code of codes) {

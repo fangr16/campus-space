@@ -1,10 +1,9 @@
-import { AuthModule, authOptionsFromEnv } from "@campus/auth";
+import { AuthModule, authOptionsFromEnv, PermissionsModule } from "@campus/auth";
 import { CommonModule } from "@campus/nest-common";
 import { Module } from "@nestjs/common";
 import { AdminModule } from "./admin/admin.module";
 import { CheckInModule } from "./check-in/check-in.module";
 import { ClockModule } from "./clock";
-import { PermissionsModule } from "./permissions/permissions.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { PrismaService } from "./prisma/prisma.service";
 import { RemindersModule } from "./reminders/reminders.module";
@@ -30,7 +29,7 @@ export function createAppModule(options = authOptionsFromEnv()) {
       }),
       AuthModule.forRoot(options),
       ClockModule,
-      PermissionsModule,
+      PermissionsModule.forRoot(),
       RoomsModule,
       SettingsModule,
       ReservationsModule,

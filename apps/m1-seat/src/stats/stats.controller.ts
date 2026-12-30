@@ -1,3 +1,4 @@
+import { RequirePermission } from "@campus/auth";
 import {
   Permission,
   type RoomStats,
@@ -9,7 +10,6 @@ import {
 } from "@campus/contracts";
 import { ZodValidationPipe } from "@campus/nest-common";
 import { Controller, Get, Param, Query } from "@nestjs/common";
-import { RequirePermission } from "../permissions/permission.guard";
 import { StatsService } from "./stats.service";
 
 /** Operations statistics (REQ-M1-08, TASK-083), for whoever holds "看运营统计" right now. */

@@ -1,14 +1,20 @@
+import { PermissionChecker } from "@campus/auth";
 import {
   type AcceptTicketRequest,
   type DispatchTicketRequest,
   type JwtPayload,
+  Permission,
   type RejectTicketRequest,
   type RepairTicketDto,
   type ReportTicketRequest,
-  Role,
   type TicketEventDto,
 } from "@campus/contracts";
-import { BadGatewayException, BadRequestException, Injectable } from "@nestjs/common";
+import {
+  BadGatewayException,
+  BadRequestException,
+  Injectable,
+  ServiceUnavailableException,
+} from "@nestjs/common";
 import { MasterDataRepository } from "./master-data.repository";
 import { TicketsRepository } from "./tickets.repository";
 
@@ -17,6 +23,7 @@ export class TicketsService {
   constructor(
     private readonly masterData: MasterDataRepository,
     private readonly tickets: TicketsRepository,
+    private readonly permissions: PermissionChecker,
   ) {}
 
   async report(user: JwtPayload, input: ReportTicketRequest): Promise<RepairTicketDto> {
@@ -57,8 +64,9 @@ export class TicketsService {
     return this.tickets.transition(id, user.sub, toStatus);
   }
 
-  list(user: JwtPayload): Promise<RepairTicketDto[]> {
-    return this.tickets.list(user.sub, user.roles.includes(Role.ADMIN));
+  /** Holders of m3.ticket.read_all see every ticket; others their own reports and jobs. */
+  async list(user: JwtPayload): Promise<RepairTicketDto[]> {
+    return this.tickets.list(user.sub, await this.seesAll(user));
   }
 
   accept(user: JwtPayload, id: string, input: AcceptTicketRequest): Promise<RepairTicketDto> {
@@ -69,7 +77,20 @@ export class TicketsService {
     return this.tickets.reject(id, user.sub, input.reason);
   }
 
-  events(user: JwtPayload, id: string): Promise<TicketEventDto[]> {
-    return this.tickets.events(id, user.sub, user.roles.includes(Role.ADMIN));
+  async events(user: JwtPayload, id: string): Promise<TicketEventDto[]> {
+    return this.tickets.events(id, user.sub, await this.seesAll(user));
+  }
+
+  /**
+   * Whether the caller sees every ticket. When platform cannot answer they see their own, so
+   * reporters keep following their tickets while platform is down.
+   */
+  private async seesAll(user: JwtPayload): Promise<boolean> {
+    try {
+      return await this.permissions.has(user.sub, Permission.M3_TICKET_READ_ALL);
+    } catch (error: unknown) {
+      if (error instanceof ServiceUnavailableException) return false;
+      throw error;
+    }
   }
 }

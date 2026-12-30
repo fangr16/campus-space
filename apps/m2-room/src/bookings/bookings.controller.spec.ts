@@ -1,5 +1,5 @@
-import { ROLES_KEY } from "@campus/auth";
-import { type JwtPayload, Role } from "@campus/contracts";
+import { PERMISSION_KEY } from "@campus/auth";
+import { type JwtPayload, Permission, Role } from "@campus/contracts";
 import { Reflector } from "@nestjs/core";
 import { describe, expect, it, vi } from "vitest";
 import { BookingsController } from "./bookings.controller";
@@ -23,42 +23,36 @@ describe("BookingsController", () => {
     expect(submit).toHaveBeenCalledWith(body, "user-1");
   });
 
-  it("requires approver, room_manager or admin (REQ-M2-01)", () => {
-    const roles = new Reflector().get(ROLES_KEY, BookingsController.prototype.submit);
-    expect(roles).toEqual([Role.APPROVER, Role.ROOM_MANAGER, Role.ADMIN]);
+  it("requires m2.booking.apply to submit, not a role name (REQ-M2-01, REQ-X-07)", () => {
+    const needed = new Reflector().get(PERMISSION_KEY, BookingsController.prototype.submit);
+    expect(needed).toEqual([Permission.M2_BOOKING_APPLY]);
   });
 });
 
 describe("BookingsController approval routes", () => {
   const reflector = new Reflector();
 
-  it("restricts decisions to approver and admin (REQ-M2-03)", () => {
-    expect(reflector.get(ROLES_KEY, BookingsController.prototype.decide)).toEqual([
-      Role.APPROVER,
-      Role.ADMIN,
+  it("requires m2.booking.approve to decide (REQ-M2-03)", () => {
+    expect(reflector.get(PERMISSION_KEY, BookingsController.prototype.decide)).toEqual([
+      Permission.M2_BOOKING_APPROVE,
     ]);
   });
 
-  it("restricts pending-approvals to approver and admin", () => {
-    expect(reflector.get(ROLES_KEY, BookingsController.prototype.pendingApprovals)).toEqual([
-      Role.APPROVER,
-      Role.ADMIN,
+  it("requires m2.booking.approve to list pending approvals", () => {
+    expect(reflector.get(PERMISSION_KEY, BookingsController.prototype.pendingApprovals)).toEqual([
+      Permission.M2_BOOKING_APPROVE,
     ]);
   });
 
-  it("restricts cancel to booking creators (REQ-M2-05)", () => {
-    expect(reflector.get(ROLES_KEY, BookingsController.prototype.cancel)).toEqual([
-      Role.APPROVER,
-      Role.ROOM_MANAGER,
-      Role.ADMIN,
+  it("requires m2.booking.apply to cancel one's own booking (REQ-M2-05)", () => {
+    expect(reflector.get(PERMISSION_KEY, BookingsController.prototype.cancel)).toEqual([
+      Permission.M2_BOOKING_APPLY,
     ]);
   });
 
-  it("restricts mine to booking creators (REQ-M2-05)", () => {
-    expect(reflector.get(ROLES_KEY, BookingsController.prototype.mine)).toEqual([
-      Role.APPROVER,
-      Role.ROOM_MANAGER,
-      Role.ADMIN,
+  it("requires m2.booking.apply to list one's own bookings (REQ-M2-05)", () => {
+    expect(reflector.get(PERMISSION_KEY, BookingsController.prototype.mine)).toEqual([
+      Permission.M2_BOOKING_APPLY,
     ]);
   });
 });

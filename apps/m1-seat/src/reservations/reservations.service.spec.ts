@@ -1,3 +1,4 @@
+import type { PermissionChecker } from "@campus/auth";
 import { type JwtPayload, Role } from "@campus/contracts";
 import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
@@ -62,9 +63,13 @@ function build(overrides: Partial<Record<keyof ReservationsRepository, unknown>>
       maxUpcoming: 3,
     })),
   } as unknown as SettingsService;
-  const service = new ReservationsService(repo as unknown as ReservationsRepository, settings, {
-    now: () => now,
-  });
+  const permissions = { has: async () => false } as unknown as PermissionChecker;
+  const service = new ReservationsService(
+    repo as unknown as ReservationsRepository,
+    settings,
+    permissions,
+    { now: () => now },
+  );
   return { service, repo };
 }
 
