@@ -1,6 +1,6 @@
 # Local development stack. `pnpm db:up` starts only the database; `docker compose up --build`
-# runs the whole platform behind nginx on http://localhost:8080 (same topology as the ECS hosts,
-# see deploy/docker-compose.deploy.yml).
+# runs the whole platform behind nginx on http://localhost:8080 (same topology as the test and
+# production environments, see deploy/docker-compose.deploy.yml).
 name: campus-space
 
 services:

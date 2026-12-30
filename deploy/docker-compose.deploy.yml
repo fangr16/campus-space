@@ -1,5 +1,6 @@
-# Deployment stack for the test and production ECS hosts (same file, different .env).
-# Images come from SWR and are selected by IMAGE_TAG (the git sha or release tag).
+# Deployment stack for the test and production environments (same file, different .env; ADR-0033).
+# Images come from REGISTRY (ghcr.io) and are selected by IMAGE_TAG (the git sha or release tag);
+# COMPOSE_PROJECT_NAME in the .env keeps the environments apart on one host.
 #   docker compose -f docker-compose.deploy.yml --env-file .env up -d     (deploy.sh does this)
 # Each service receives only the variables it needs (its own schema URL and the shared
 # secrets); the database superuser password never reaches an application container.
