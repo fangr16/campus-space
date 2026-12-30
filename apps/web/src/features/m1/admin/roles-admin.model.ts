@@ -10,7 +10,7 @@ import {
   type UpdateRoleRequest,
 } from "@campus/contracts";
 
-/* Pure helpers of the roles and users pages (REQ-M1-01, TASK-040). */
+/* Pure helpers of the roles and users pages (REQ-M1-01, TASK-040; REQ-X-07, TASK-088). */
 
 export const ROLE_CODE_PATTERN = /^[a-z][a-z0-9_]{1,31}$/;
 
@@ -19,6 +19,8 @@ export interface RoleFormValues {
   name: string;
   description: string;
   permissions: GrantablePermission[];
+  inherits: string[];
+  conflictsWith: string[];
 }
 
 const isGrantable = (p: Permission): p is GrantablePermission =>
@@ -59,8 +61,10 @@ export function roleFormValues(role: RoleDto | null): RoleFormValues {
         name: role.name,
         description: role.description ?? "",
         permissions: grantable(role.permissions),
+        inherits: [...role.inherits],
+        conflictsWith: [...role.conflictsWith],
       }
-    : { code: "", name: "", description: "", permissions: [] };
+    : { code: "", name: "", description: "", permissions: [], inherits: [], conflictsWith: [] };
 }
 
 function fields(values: RoleFormValues): UpdateRoleRequest {
@@ -69,6 +73,8 @@ function fields(values: RoleFormValues): UpdateRoleRequest {
     name: values.name.trim(),
     description: description.length > 0 ? description : null,
     permissions: grantable(values.permissions),
+    inherits: values.inherits,
+    conflictsWith: values.conflictsWith,
   };
 }
 
@@ -105,4 +111,79 @@ export function roleNames(roles: readonly RoleDto[]): Map<string, string> {
 export function roleLabel(code: string, names: ReadonlyMap<string, string>): string {
   const name = names.get(code);
   return name ? `${name}（${code}）` : code;
+}
+
+/** The roles `code` inherits, however far down, itself left out. */
+function inheritedBy(code: string, byCode: ReadonlyMap<string, RoleDto>): Set<string> {
+  const seen = new Set<string>();
+  const queue = [...(byCode.get(code)?.inherits ?? [])];
+  while (queue.length > 0) {
+    const next = queue.pop() as string;
+    if (seen.has(next) || next === code) continue;
+    seen.add(next);
+    queue.push(...(byCode.get(next)?.inherits ?? []));
+  }
+  return seen;
+}
+
+/** How a role holds a permission in the matrix: itself, or through the roles named in `from`. */
+export interface Grant {
+  on: boolean;
+  /** The inherited roles that hold it themselves; empty when the role holds it itself. */
+  from: string[];
+}
+
+export function grantOf(role: RoleDto, permission: Permission, roles: readonly RoleDto[]): Grant {
+  if (holds(role, permission)) return { on: true, from: [] };
+  const byCode = new Map(roles.map((r) => [r.code, r]));
+  const from = [...inheritedBy(role.code, byCode)]
+    .map((code) => byCode.get(code))
+    .filter((r): r is RoleDto => r?.permissions.includes(permission) ?? false)
+    .map((r) => r.name)
+    .sort();
+  return { on: from.length > 0, from };
+}
+
+interface RoleOption {
+  value: string;
+  label: string;
+}
+
+/**
+ * What the form offers to inherit: never the administrator role (that would hand out role
+ * management), never the role itself, and no role that already inherits it (a circle). The
+ * server checks the same; this only keeps choices that would be refused out of the list.
+ */
+export function inheritOptions(role: RoleDto | null, roles: readonly RoleDto[]): RoleOption[] {
+  const byCode = new Map(roles.map((r) => [r.code, r]));
+  return roles
+    .filter((r) => r.code !== ADMIN_ROLE && r.code !== role?.code)
+    .filter((r) => !(role && inheritedBy(r.code, byCode).has(role.code)))
+    .map((r) => ({ value: r.code, label: r.name }));
+}
+
+/** What the form offers as roles in conflict: every other role. */
+export function conflictOptions(role: RoleDto | null, roles: readonly RoleDto[]): RoleOption[] {
+  return roles.filter((r) => r.code !== role?.code).map((r) => ({ value: r.code, label: r.name }));
+}
+
+/** "继承：学生" and "互斥：审批人", shown under a role's name; nothing for a role with neither. */
+export function roleLinks(role: RoleDto, names: ReadonlyMap<string, string>): string[] {
+  const named = (codes: readonly string[]) => codes.map((c) => names.get(c) ?? c).join("、");
+  return [
+    role.inherits.length > 0 ? `继承：${named(role.inherits)}` : null,
+    role.conflictsWith.length > 0 ? `互斥：${named(role.conflictsWith)}` : null,
+  ].filter((line): line is string => line !== null);
+}
+
+const AUDIT_ACTIONS: Readonly<Record<string, string>> = {
+  "role.create": "新建角色",
+  "role.update": "修改角色",
+  "role.delete": "删除角色",
+  "user.roles": "换角色",
+};
+
+/** The change log's kind of change, in words. */
+export function auditAction(action: string): string {
+  return AUDIT_ACTIONS[action] ?? action;
 }

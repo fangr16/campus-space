@@ -22,8 +22,9 @@ describe("M1 sidebar (REQ-M1-14, REQ-X-07)", () => {
     expect(labels(of(Role.ADMIN))).toEqual([
       ["自习座位", ["找座位", "我的预约"]],
       ["自习室管理", ["自习室", "违约记录", "运营统计", "预约规则"]],
-      ["系统管理", ["角色和权限", "用户"]],
+      ["系统管理", ["角色和权限", "用户", "权限变更记录"]],
     ]);
+    expect(labels([Permission.AUDIT_READ])).toEqual([["系统管理", ["权限变更记录"]]]);
   });
 
   it("follows single permissions of a created role, whatever roles the person has", () => {
@@ -40,7 +41,7 @@ describe("M1 sidebar (REQ-M1-14, REQ-X-07)", () => {
   it("marks every page with its own icon, so pages read as clickable and headings do not", () => {
     // 组长 2026-12-24: 标题和内容没有区分度……用户会很疑惑他需要往哪里点击.
     const items = m1NavGroups(of(Role.ADMIN)).flatMap((g) => g.items);
-    expect(items).toHaveLength(8);
+    expect(items).toHaveLength(9);
     expect(new Set(items.map((i) => i.icon)).size).toBe(items.length);
   });
 

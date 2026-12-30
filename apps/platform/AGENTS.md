@@ -6,15 +6,17 @@ Shared layer D as a service. Prefix `api/platform`, schema `platform`, port 3001
 
 - `auth/` login and `/auth/me` (D-1 issuer; verification lives in `packages/auth`).
 - `users/` users and their repository.
-- `roles/` roles, permissions and who holds them (TASK-040, ADR-0026): management for active
-  admins, checked in the database on every call, plus the internal permission lookup M1 uses.
+- `roles/` roles, permissions and who holds them (TASK-040, ADR-0031): management by
+  permission, checked in the database on every call, plus the internal permission lookup every
+  service uses. Inheritance, conflicting roles and the role change log (ADR-0032); the rules
+  themselves are pure functions in `role-rules.ts`.
 - Planned: `notifications/` (D-3) and `audit/` (D-4), each with its own owner per ADR-0001.
 
 ## Tables
 
-`users`, `roles`, `user_roles`, `permissions`, `role_permissions`. Only this service
-writes them. Other services read built-in roles from the JWT and permissions from the
-internal lookup, never from this schema.
+`users`, `roles`, `user_roles`, `permissions`, `role_permissions`, `role_inherits`,
+`role_conflicts`, `permission_audit` (append-only). Only this service writes them. Other
+services read permissions from the internal lookup, never from this schema.
 
 ## Conventions
 

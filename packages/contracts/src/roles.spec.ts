@@ -11,6 +11,9 @@ import {
   PERMISSION_GROUPS,
   PERMISSION_LABELS,
   Permission,
+  PermissionAuditEntrySchema,
+  PermissionAuditQuerySchema,
+  RoleRule,
   SetUserRolesRequestSchema,
   UpdateRoleRequestSchema,
   UserSearchQuerySchema,
@@ -31,7 +34,7 @@ describe("permission catalogue (REQ-X-07, TASK-087)", () => {
       expect(permission).toMatch(/^(m1|m2|m3|platform)\.[a-z_]+\.[a-z_]+$/);
       expect(PERMISSION_LABELS[permission]).toBeTruthy();
     }
-    expect(all).toHaveLength(16);
+    expect(all).toHaveLength(17);
   });
 
   it("puts each permission in exactly one module group, groups in module order", () => {
@@ -83,7 +86,12 @@ describe("permission catalogue (REQ-X-07, TASK-087)", () => {
 
 describe("CreateRoleRequestSchema", () => {
   it("takes a role code, a trimmed name and grantable permissions", () => {
-    expect(CreateRoleRequestSchema.parse(role)).toEqual({ ...role, name: "图书馆管理员" });
+    expect(CreateRoleRequestSchema.parse(role)).toEqual({
+      ...role,
+      name: "图书馆管理员",
+      inherits: [],
+      conflictsWith: [],
+    });
   });
 
   it("refuses odd codes, empty or long names, role management and repeated permissions", () => {
@@ -102,9 +110,59 @@ describe("CreateRoleRequestSchema", () => {
 
   it("lets an update leave out the code and give no permission at all", () => {
     const { code: _code, ...fields } = role;
-    expect(UpdateRoleRequestSchema.parse({ ...fields, permissions: [] })).toMatchObject({
-      permissions: [],
-    });
+    const update = { ...fields, permissions: [], inherits: [], conflictsWith: [] };
+    expect(UpdateRoleRequestSchema.parse(update)).toMatchObject({ permissions: [] });
+  });
+
+  it("refuses an update that leaves out inheritance or conflicts instead of dropping them", () => {
+    const { code: _code, ...fields } = role;
+    expect(UpdateRoleRequestSchema.safeParse({ ...fields, inherits: [] }).success).toBe(false);
+    expect(UpdateRoleRequestSchema.safeParse({ ...fields, conflictsWith: [] }).success).toBe(false);
+  });
+});
+
+describe("role inheritance, conflicts and the change log (REQ-X-07, TASK-088)", () => {
+  it("takes the roles a role inherits and the roles it may not be held with", () => {
+    expect(
+      CreateRoleRequestSchema.parse({
+        ...role,
+        inherits: ["student"],
+        conflictsWith: ["maintainer"],
+      }),
+    ).toMatchObject({ inherits: ["student"], conflictsWith: ["maintainer"] });
+    for (const bad of [
+      { ...role, inherits: ["student", "student"] },
+      { ...role, conflictsWith: ["Maintainer"] },
+      { ...role, inherits: Array.from({ length: 21 }, (_, i) => `r_${i}`) },
+    ]) {
+      expect(CreateRoleRequestSchema.safeParse(bad).success).toBe(false);
+    }
+  });
+
+  it("names the new refusals in details.rule", () => {
+    expect(RoleRule.INHERIT_CYCLE).toBe("role-inherit-cycle");
+    expect(RoleRule.INHERIT_ADMIN).toBe("role-inherit-admin");
+    expect(RoleRule.ROLES_CONFLICT).toBe("roles-conflict");
+    expect(RoleRule.CONFLICT_HELD).toBe("roles-held-together");
+  });
+
+  it("reads a change log entry and asks for at most 200 at a time", () => {
+    const entry = {
+      id: "a1",
+      at: "2026-12-30T08:00:00.000Z",
+      actorName: "系统管理员",
+      action: "role.update",
+      target: "librarian",
+      summary: "权限：+作废违约",
+    };
+    expect(PermissionAuditEntrySchema.parse(entry)).toEqual(entry);
+    expect(PermissionAuditQuerySchema.parse({})).toEqual({ limit: 100 });
+    expect(PermissionAuditQuerySchema.safeParse({ limit: "201" }).success).toBe(false);
+  });
+
+  it("lets the change log be read by a granted role, never role management itself", () => {
+    expect(GRANTABLE_PERMISSIONS).toContain(Permission.AUDIT_READ);
+    expect(DEFAULT_GRANTS[Permission.AUDIT_READ]).toEqual([]);
   });
 });
 

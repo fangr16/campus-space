@@ -88,6 +88,13 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     group: "system",
     icon: "users",
   },
+  {
+    to: "/m1/admin/audit",
+    label: "权限变更记录",
+    need: [Permission.AUDIT_READ],
+    group: "system",
+    icon: "audit",
+  },
 ];
 
 export function sectionsFor(permissions: readonly string[]): AdminSection[] {
@@ -148,6 +155,12 @@ const OTHER_TEXT: Readonly<Record<string, (codes: string) => string>> = {
   [RoleRule.ADMIN_FIXED]: () => "系统管理员始终拥有全部权限，不能改",
   [RoleRule.LAST_ADMIN]: () => "这是最后一个系统管理员，不能去掉他的管理员角色",
   [RoleRule.UNKNOWN_ROLE]: (codes) => `角色 ${codes} 已经不存在了，请刷新后再试`,
+  [RoleRule.INHERIT_CYCLE]: (through) => `经过 ${through} 会绕回这个角色自己，不能这样继承`,
+  [RoleRule.INHERIT_ADMIN]: () => "不能继承系统管理员，那样会把管理角色的权力也交出去",
+  [RoleRule.ROLES_CONFLICT]: (pairs) =>
+    `${pairs} 是互斥角色，同一个人不能同时有，一个角色也不能同时继承两边`,
+  [RoleRule.CONFLICT_HELD]: (users) =>
+    `${users} 已经同时有这两个角色，先到用户页去掉其中一个，再设互斥`,
   [PERMISSIONS_UNAVAILABLE]: () => "暂时无法确认权限，请稍后再试",
 };
 
@@ -156,12 +169,9 @@ export function describeAdminError(error: unknown, fallback = "没有保存成�
   const problem = refusedProblem(error);
   if (problem) return describeProblem(problem);
   if (error instanceof ApiClientError) {
-    const details = error.details as { rule?: unknown; codes?: unknown } | undefined;
+    const details = error.details as Record<string, unknown> | undefined;
     const text = typeof details?.rule === "string" ? OTHER_TEXT[details.rule] : undefined;
-    if (text) {
-      const codes = Array.isArray(details?.codes) ? details.codes.map(String) : [];
-      return text(listCodes(codes));
-    }
+    if (text) return text(listCodes(namedIn(details ?? {})));
   }
   if (error instanceof ApiClientError && error.status === 400) {
     return "填写的内容不符合要求，请检查后再保存";
@@ -274,4 +284,15 @@ export function formatMoment(iso: string, timeZone: string): string {
   }).formatToParts(new Date(iso));
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
   return `${get("month")}月${get("day")}日 ${get("hour")}:${get("minute")}`;
+}
+
+/** What a role refusal names: the roles, the people holding both, the role on the circle, the pairs. */
+function namedIn(details: Record<string, unknown>): string[] {
+  const list = (value: unknown) => (Array.isArray(value) ? value : null);
+  const named =
+    list(details.codes) ??
+    list(details.users) ??
+    (typeof details.through === "string" ? [details.through] : null) ??
+    list(details.pairs)?.map((pair) => (Array.isArray(pair) ? pair.join(" 和 ") : pair));
+  return (named ?? []).map(String);
 }

@@ -35,8 +35,53 @@ model Role {
   description String?
   users       UserRole[]
   permissions RolePermission[]
+  inherits    RoleInherit[]    @relation("RoleInherits")
+  inheritedBy RoleInherit[]    @relation("RoleInheritedBy")
+  conflictsA  RoleConflict[]   @relation("RoleConflictA")
+  conflictsB  RoleConflict[]   @relation("RoleConflictB")
 
   @@map("roles")
+}
+
+/// Role hierarchy (RBAC1, TASK-088): `role` also holds every permission of `junior`.
+model RoleInherit {
+  roleId   String
+  juniorId String
+  role     Role   @relation("RoleInherits", fields: [roleId], references: [id], onDelete: Cascade)
+  junior   Role   @relation("RoleInheritedBy", fields: [juniorId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, juniorId])
+  @@index([juniorId])
+  @@map("role_inherits")
+}
+
+/// Static separation of duty (RBAC2, TASK-088): nobody may hold both roles. One row per pair,
+/// roleAId < roleBId (a check constraint in the migration keeps it so).
+model RoleConflict {
+  roleAId String
+  roleBId String
+  roleA   Role   @relation("RoleConflictA", fields: [roleAId], references: [id], onDelete: Cascade)
+  roleB   Role   @relation("RoleConflictB", fields: [roleBId], references: [id], onDelete: Cascade)
+
+  @@id([roleAId, roleBId])
+  @@index([roleBId])
+  @@map("role_conflicts")
+}
+
+/// Who changed which role, permission or assignment, and when (TASK-088). Rows are only added.
+model PermissionAudit {
+  id        String   @id @default(cuid())
+  at        DateTime @default(now())
+  actorId   String
+  actorName String
+  /// role.create, role.update, role.delete or user.roles.
+  action    String
+  target    String
+  summary   String
+  detail    Json
+
+  @@index([at])
+  @@map("permission_audit")
 }
 
 model UserRole {

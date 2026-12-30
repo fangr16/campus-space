@@ -12,7 +12,8 @@ import { roleLabel, roleNames } from "./roles-admin.model";
 
 /**
  * Finding people and giving them roles (REQ-M1-01; TASK-040), for system administrators. A role
- * given here applies at once; the last active administrator cannot lose that role.
+ * given here applies at once; the last active administrator cannot lose that role, and nobody
+ * may hold two roles in conflict (TASK-088).
  */
 export function AdminUsersPage() {
   const queryClient = useQueryClient();
@@ -36,6 +37,7 @@ export function AdminUsersPage() {
     onSuccess: (user) => {
       void queryClient.invalidateQueries({ queryKey: ["platform", "users"] });
       void queryClient.invalidateQueries({ queryKey: roleKeys.roles });
+      void queryClient.invalidateQueries({ queryKey: roleKeys.audit });
       void queryClient.invalidateQueries({ queryKey: myPermissionsKey });
       setEditing(null);
       message.success(`${user.displayName}的角色已保存，马上生效`);

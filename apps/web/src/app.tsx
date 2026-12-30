@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router";
 import { LoginPage } from "./features/auth/LoginPage";
 import { WorkbenchPage } from "./features/home/WorkbenchPage";
+import { AdminAuditPage } from "./features/m1/admin/AdminAuditPage";
 import { AdminIndex } from "./features/m1/admin/AdminFrame";
 import { AdminNewRoomPage } from "./features/m1/admin/AdminNewRoomPage";
 import { AdminRolesPage } from "./features/m1/admin/AdminRolesPage";
@@ -53,6 +54,7 @@ export function App() {
             <Route path="/m1/admin/settings" element={<AdminRulesPage />} />
             <Route path="/m1/admin/roles" element={<AdminRolesPage />} />
             <Route path="/m1/admin/users" element={<AdminUsersPage />} />
+            <Route path="/m1/admin/audit" element={<AdminAuditPage />} />
           </Route>
           <Route path="/m2" element={<MyBookingsPage />} />
           <Route path="/m2/new" element={<BookingFormPage />} />

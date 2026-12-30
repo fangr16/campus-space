@@ -82,7 +82,13 @@ describe("role calls", () => {
   });
 
   it("creates, changes and deletes roles, and sets a user's roles", async () => {
-    const role = { name: "馆员", description: null, permissions: [] };
+    const role = {
+      name: "馆员",
+      description: null,
+      permissions: [],
+      inherits: ["student"],
+      conflictsWith: [],
+    };
     await calls.createRole({ code: "librarian", ...role });
     expect(pathOf(api.post)).toBe("/api/platform/roles");
     await calls.updateRole("librarian", role);

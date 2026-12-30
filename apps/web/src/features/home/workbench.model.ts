@@ -3,6 +3,7 @@ import {
   type AdminViolation,
   checkInRate,
   Permission,
+  type PermissionAuditEntry,
   type RepairTicketDto,
   type ReservationDto,
   Role,
@@ -24,6 +25,7 @@ export type CardKey =
   | "violations"
   | "stats"
   | "system"
+  | "audit"
   | "nextReservation"
   | "findSeat"
   | "myViolations"
@@ -49,6 +51,8 @@ export function workbenchCards(permissions: readonly string[]): CardKey[] {
   if (any(VIOLATION_READERS)) cards.push("violations");
   if (any([Permission.M1_STATS_READ])) cards.push("stats");
   if (any([Permission.ROLE_MANAGE])) cards.push("system");
+  // Role managers reach the change log from the system card; others who may read it get one.
+  else if (any([Permission.AUDIT_READ])) cards.push("audit");
   if (any([Permission.M1_RESERVATION_CREATE])) {
     cards.push("nextReservation", "findSeat", "myViolations");
     // One's own repair reports sit with the student's cards, as approved; staff who report too
@@ -176,4 +180,10 @@ export function formatDue(iso: string, timeZone: string): string {
       .map((p) => [p.type, p.value]),
   );
   return `${parts.month} 月 ${parts.day} 日 ${parts.hour}:${parts.minute}`;
+}
+
+/** Changes to roles and assignments in the last 7 days, and the latest one (TASK-088). */
+export function auditSummary(entries: readonly PermissionAuditEntry[], now: Date) {
+  const recent = entries.filter((e) => now.getTime() - Date.parse(e.at) <= WEEK_MS);
+  return { recent: recent.length, latest: entries[0] ?? null };
 }

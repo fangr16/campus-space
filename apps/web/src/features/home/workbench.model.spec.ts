@@ -13,6 +13,7 @@ import {
 import { describe, expect, it } from "vitest";
 import {
   approvalsSummary,
+  auditSummary,
   customRoles,
   formatDue,
   greeting,
@@ -91,6 +92,9 @@ describe("workbenchCards (组长 2026-12-24, REQ-X-07)", () => {
     expect(workbenchCards([Permission.M1_LAYOUT_MANAGE])).toEqual(["rooms", "messages"]);
     expect(workbenchCards([Permission.M3_TICKET_WORK])).toEqual(["tickets", "messages"]);
     expect(workbenchCards([])).toEqual(["messages"]);
+    // The change log has its own card only for those who cannot manage roles (TASK-088).
+    expect(workbenchCards([Permission.AUDIT_READ])).toEqual(["audit", "messages"]);
+    expect(workbenchCards(ALL)).not.toContain("audit");
   });
 });
 
@@ -201,5 +205,26 @@ describe("words on the page", () => {
     expect(greeting(at(20), "Asia/Shanghai")).toBe("晚上好");
     expect(greeting(at(3), "Asia/Shanghai")).toBe("夜深了");
     expect(formatDue("2026-12-26T02:00:00.000Z", "Asia/Shanghai")).toBe("12 月 26 日 10:00");
+  });
+});
+
+describe("the change-log card (TASK-088)", () => {
+  it("counts the changes of the last 7 days and shows the latest", () => {
+    const entry = (id: string, at: string) => ({
+      id,
+      at,
+      actorName: "系统管理员",
+      action: "role.update",
+      target: "librarian",
+      summary: "权限：+作废违约",
+    });
+    const now = new Date("2026-12-30T08:00:00Z");
+    const entries = [
+      entry("c", "2026-12-30T07:00:00Z"),
+      entry("b", "2026-12-23T08:00:00Z"),
+      entry("a", "2026-12-20T08:00:00Z"),
+    ];
+    expect(auditSummary(entries, now)).toEqual({ recent: 2, latest: entries[0] });
+    expect(auditSummary([], now)).toEqual({ recent: 0, latest: null });
   });
 });

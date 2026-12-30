@@ -53,8 +53,11 @@ describe("who may manage what", () => {
       "预约规则",
       "角色和权限",
       "用户",
+      "权限变更记录",
     ]);
     expect(adminHome([])).toBeNull();
+    // Whoever may read the change log alone lands on it (TASK-088).
+    expect(adminHome([Permission.AUDIT_READ])).toBe("/m1/admin/audit");
     // Holders of 看运营统计 alone land on the statistics (REQ-M1-08).
     expect(adminHome([Permission.M1_STATS_READ])).toBe("/m1/admin/stats");
   });
@@ -82,6 +85,26 @@ describe("describeAdminError", () => {
     );
     expect(describeAdminError(refused(503, { rule: "permissions-unavailable" }))).toBe(
       "暂时无法确认权限，请稍后再试",
+    );
+  });
+
+  it("explains the RBAC rules a role change broke, naming what broke them (TASK-088)", () => {
+    expect(describeAdminError(refused(409, { rule: "role-inherit-cycle", through: "head" }))).toBe(
+      "经过 head 会绕回这个角色自己，不能这样继承",
+    );
+    expect(describeAdminError(refused(400, { rule: "role-inherit-admin" }))).toBe(
+      "不能继承系统管理员，那样会把管理角色的权力也交出去",
+    );
+    expect(
+      describeAdminError(refused(409, { rule: "roles-conflict", pairs: [["approver", "maker"]] })),
+    ).toBe("approver 和 maker 是互斥角色，同一个人不能同时有，一个角色也不能同时继承两边");
+    expect(
+      describeAdminError(
+        refused(409, { rule: "roles-held-together", pairs: [["a", "b"]], users: ["2023001"] }),
+      ),
+    ).toBe("2023001 已经同时有这两个角色，先到用户页去掉其中一个，再设互斥");
+    expect(describeAdminError(refused(409, { rule: "roles-conflict" }))).toBe(
+      " 是互斥角色，同一个人不能同时有，一个角色也不能同时继承两边",
     );
   });
 
