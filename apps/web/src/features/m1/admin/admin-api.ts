@@ -8,6 +8,8 @@ import {
   type CreateRoleRequest,
   DeleteRoleResultSchema,
   HoursImpactSchema,
+  MAX_AUDIT_ENTRIES,
+  PermissionAuditEntrySchema,
   RoleDtoSchema,
   type RoomInput,
   type RoomLayoutRequest,
@@ -117,6 +119,7 @@ const rolePath = (code: string) => `/api/platform/roles/${encodeURIComponent(cod
 
 export const roleKeys = {
   roles: ["platform", "roles"] as const,
+  audit: ["platform", "permission-audit"] as const,
   users: (q: string) => ["platform", "users", q] as const,
 };
 
@@ -144,4 +147,11 @@ export function setUserRoles(id: string, roles: string[]) {
   return api.put(`/api/platform/users/${encodeURIComponent(id)}/roles`, UserSummarySchema, {
     roles,
   });
+}
+
+const AuditListSchema = z.array(PermissionAuditEntrySchema);
+
+/** The latest changes to roles and assignments, newest first (TASK-088). */
+export function fetchPermissionAudit() {
+  return api.get(`/api/platform/permission-audit?limit=${MAX_AUDIT_ENTRIES}`, AuditListSchema);
 }

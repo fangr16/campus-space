@@ -1,6 +1,6 @@
 import { Permission, type RoleDto } from "@campus/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App as AntApp, Button, Checkbox, Form, Input, Modal, Popconfirm } from "antd";
+import { App as AntApp, Button, Checkbox, Form, Input, Modal, Popconfirm, Select } from "antd";
 import { useState } from "react";
 import { myPermissionsKey, useMyPermissions } from "../../../lib/useMyPermissions";
 import { LoadError } from "../LoadError";
@@ -10,13 +10,17 @@ import { createRole, deleteRole, fetchRoles, roleKeys, updateRole } from "./admi
 import {
   canDeleteRole,
   canEditRole,
+  conflictOptions,
   deletePrompt,
-  holds,
+  grantOf,
+  inheritOptions,
   MATRIX_GROUPS,
   PERMISSION_GROUP_OPTIONS,
   ROLE_CODE_PATTERN,
   type RoleFormValues,
   roleFormValues,
+  roleLinks,
+  roleNames,
   toCreateRole,
   toUpdateRole,
 } from "./roles-admin.model";
@@ -25,7 +29,8 @@ import {
  * Roles and what they may do (REQ-M1-01, REQ-M1-03; TASK-040), for system administrators, as one
  * role x permission matrix with a row group per module (REQ-X-07). A change applies at once:
  * every service asks platform on each call. Built-in roles keep their names, the administrator
- * role holds everything, created roles may be renamed or deleted.
+ * role holds everything, created roles may be renamed or deleted. A role may inherit others and
+ * be in conflict with others (TASK-088); the matrix marks what a role holds by inheritance.
  */
 export function AdminRolesPage() {
   const queryClient = useQueryClient();
@@ -36,8 +41,10 @@ export function AdminRolesPage() {
 
   const changed = () => {
     void queryClient.invalidateQueries({ queryKey: roleKeys.roles });
+    void queryClient.invalidateQueries({ queryKey: roleKeys.audit });
     void queryClient.invalidateQueries({ queryKey: myPermissionsKey });
   };
+  const names = roleNames(roles.data ?? []);
   const save = useMutation({
     mutationFn: (values: RoleFormValues) =>
       editing === "new" || editing === null
@@ -66,7 +73,7 @@ export function AdminRolesPage() {
   return (
     <AdminFrame
       title="角色和权限"
-      lede="每一列是一个角色，每一行是一项权限，按模块分组。新建角色、勾选权限，再到用户页把角色给人。改完马上生效，不用重新登录。"
+      lede="每一列是一个角色，每一行是一项权限，按模块分组。角色可以继承别的角色的权限，也可以和别的角色互斥（同一个人不能同时有）。改完马上生效，不用重新登录。"
       need={Permission.ROLE_MANAGE}
       actions={
         <Button type="primary" onClick={() => setEditing("new")}>
@@ -82,7 +89,7 @@ export function AdminRolesPage() {
         // biome-ignore lint/a11y/noNoninteractiveTabindex: the matrix scrolls sideways; keyboard users need to reach it
         <section className="role-matrix" aria-label="角色和权限表" tabIndex={0}>
           <table>
-            <caption>每个角色能做的事：✓ 有这项权限，— 没有</caption>
+            <caption>每个角色能做的事：✓ 角色自己有，↳ 从继承的角色得到，— 没有</caption>
             <thead>
               <tr>
                 <th scope="col" className="role-matrix__corner">
@@ -100,6 +107,11 @@ export function AdminRolesPage() {
                     <span className="role-matrix__meta">
                       {role.code} · {role.userCount} 人
                     </span>
+                    {roleLinks(role, names).map((line) => (
+                      <span key={line} className="role-matrix__link">
+                        {line}
+                      </span>
+                    ))}
                     {role.builtIn ? <span className="admin-flag">内置</span> : null}
                   </th>
                 ))}
@@ -121,16 +133,22 @@ export function AdminRolesPage() {
                       )}
                     </th>
                     {roles.data.map((role) => {
-                      const on = holds(role, row.permission);
+                      const { on, from } = grantOf(role, row.permission, roles.data);
+                      const via = from.length > 0 ? `继承自${from.join("、")}` : null;
                       return (
                         <td
                           key={role.code}
                           data-role-code={role.code}
                           data-permission={row.permission}
                           data-on={on}
+                          data-inherited={via !== null}
+                          title={via ?? undefined}
                         >
-                          <span role="img" aria-label={`${role.name}${on ? "有" : "没有"}这项权限`}>
-                            {on ? "✓" : "—"}
+                          <span
+                            role="img"
+                            aria-label={`${role.name}${on ? (via ? `${via}，有` : "有") : "没有"}这项权限`}
+                          >
+                            {via ? "↳" : on ? "✓" : "—"}
                           </span>
                         </td>
                       );
@@ -189,6 +207,7 @@ export function AdminRolesPage() {
       >
         <RoleForm
           role={editing === "new" ? null : editing}
+          roles={roles.data ?? []}
           pending={save.isPending}
           onSubmit={(values) => save.mutate(values)}
           onCancel={() => setEditing(null)}
@@ -200,12 +219,14 @@ export function AdminRolesPage() {
 
 interface RoleFormProps {
   role: RoleDto | null;
+  /** Every role, for choosing what this one inherits and is in conflict with. */
+  roles: readonly RoleDto[];
   pending: boolean;
   onSubmit: (values: RoleFormValues) => void;
   onCancel: () => void;
 }
 
-function RoleForm({ role, pending, onSubmit, onCancel }: RoleFormProps) {
+function RoleForm({ role, roles, pending, onSubmit, onCancel }: RoleFormProps) {
   const builtIn = role?.builtIn ?? false;
   return (
     <Form<RoleFormValues>
@@ -257,6 +278,32 @@ function RoleForm({ role, pending, onSubmit, onCancel }: RoleFormProps) {
             </fieldset>
           ))}
         </Checkbox.Group>
+      </Form.Item>
+      <Form.Item
+        name="inherits"
+        label="继承自"
+        extra="选中角色能做的事，这个角色也都能做，以后它们的权限变了也跟着变。不能继承系统管理员。"
+      >
+        <Select
+          mode="multiple"
+          allowClear
+          placeholder="不继承"
+          options={inheritOptions(role, roles)}
+          optionFilterProp="label"
+        />
+      </Form.Item>
+      <Form.Item
+        name="conflictsWith"
+        label="互斥角色"
+        extra="同一个人不能同时有这个角色和互斥角色，例如申请人和审批人。"
+      >
+        <Select
+          mode="multiple"
+          allowClear
+          placeholder="没有互斥"
+          options={conflictOptions(role, roles)}
+          optionFilterProp="label"
+        />
       </Form.Item>
       <div className="room-form__actions">
         <Button onClick={onCancel}>取消</Button>

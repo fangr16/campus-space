@@ -12,7 +12,8 @@ export type NavIcon =
   | "chart"
   | "rules"
   | "roles"
-  | "users";
+  | "users"
+  | "audit";
 
 export interface NavItem {
   to: string;

@@ -5,7 +5,13 @@ import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useSession } from "../../lib/app-context";
 import { useMyPermissions } from "../../lib/useMyPermissions";
-import { fetchAdminRooms, fetchRoles, fetchStats, fetchViolations } from "../m1/admin/admin-api";
+import {
+  fetchAdminRooms,
+  fetchPermissionAudit,
+  fetchRoles,
+  fetchStats,
+  fetchViolations,
+} from "../m1/admin/admin-api";
 import { fetchMyReservations, fetchMyViolations, fetchSettings } from "../m1/api";
 import { describeStart, describeViolations } from "../m1/my-reservations.model";
 import { formatWindow, parseFormSettings } from "../m1/reservation.model";
@@ -13,6 +19,7 @@ import { useNow } from "../m1/useNow";
 import { fetchNotifications, notificationQueryKey } from "../notifications/api";
 import {
   approvalsSummary,
+  auditSummary,
   type CardKey,
   customRoles,
   formatDue,
@@ -144,6 +151,11 @@ export function WorkbenchPage() {
     queryKey: ["platform", "roles"],
     queryFn: fetchRoles,
     enabled: show("system"),
+  });
+  const auditLog = useQuery({
+    queryKey: ["platform", "permission-audit"],
+    queryFn: fetchPermissionAudit,
+    enabled: show("audit"),
   });
   const reservations = useQuery({
     queryKey: ["m1", "reservations", "me"],
@@ -297,8 +309,28 @@ export function WorkbenchPage() {
           <>
             <Go to="/m1/admin/roles">角色和权限</Go>
             <Go to="/m1/admin/users">用户</Go>
+            <Go to="/m1/admin/audit">变更记录</Go>
           </>
         }
+      />
+    ),
+    audit: () => (
+      <Card
+        id="audit"
+        title="权限变更记录"
+        what="权限变更记录"
+        query={auditLog}
+        render={(list) => {
+          const s = auditSummary(list, new Date());
+          return (
+            <Figure
+              value={s.recent}
+              unit="次变更（近 7 天）"
+              note={s.latest ? `最近：${s.latest.target}，${s.latest.summary}` : "还没有变更"}
+            />
+          );
+        }}
+        actions={<Go to="/m1/admin/audit">查看记录</Go>}
       />
     ),
     nextReservation: () => (

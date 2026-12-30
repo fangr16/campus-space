@@ -4,6 +4,7 @@ import {
   BarChartOutlined,
   CalendarOutlined,
   ControlOutlined,
+  HistoryOutlined,
   SafetyCertificateOutlined,
   SearchOutlined,
   TeamOutlined,
@@ -29,6 +30,7 @@ const ICONS: Readonly<Record<NavIcon, ComponentType>> = {
   rules: ControlOutlined,
   roles: SafetyCertificateOutlined,
   users: TeamOutlined,
+  audit: HistoryOutlined,
 };
 
 interface SideNavProps {
