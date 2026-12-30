@@ -78,6 +78,7 @@ test.describe("workbench and M1 sidebar (REQ-M1-14)", () => {
 
   test("an administrator reaches every management page from the sidebar", async ({ page }) => {
     await login(page, "admin");
+    // Administrators hold every permission, booking included (组长 2026-12-30, REQ-X-07).
     expect(await cardsShown(page)).toEqual([
       "approvals",
       "myBookings",
@@ -86,6 +87,10 @@ test.describe("workbench and M1 sidebar (REQ-M1-14)", () => {
       "violations",
       "stats",
       "system",
+      "nextReservation",
+      "findSeat",
+      "myViolations",
+      "myTickets",
       "messages",
     ]);
     await page.goto("/m1/admin/rooms");
@@ -106,7 +111,7 @@ test.describe("workbench and M1 sidebar (REQ-M1-14)", () => {
         "page",
       );
     }
-    await expect(side.getByRole("link", { name: "找座位" })).toHaveCount(0);
+    await expect(side.getByRole("link", { name: "找座位" })).toBeVisible();
   });
 
   test("a card whose source fails says so and the others carry on", async ({ page }) => {
