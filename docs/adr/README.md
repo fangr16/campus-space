@@ -64,5 +64,6 @@ Related: REQ-xx / TASK-xx / 其他 ADR
 | ADR-0028 | [上线前加固：自习室按页、预约记录往前翻、页面出错兜底、按实测记录加载速度](implemented/2026-12-24-paging-and-hardening.md) | implemented |
 | ADR-0029 | [登录后先进按角色的工作台，M1 页面用侧边栏切换](implemented/2026-12-24-workbench-and-m1-sidebar.md) | implemented |
 | ADR-0030 | [需求看板用命令生成到本地，不提交](implemented/2026-12-24-requirement-board.md) | implemented |
+| ADR-0031 | [权限按 RBAC 标准设计（核心层）：全系统权限清单，各模块只认权限](implemented/2026-12-30-rbac-core.md) | implemented |
 
 > ADR-0002 到 0006 是组长在搭建 base repo 时做的启动决策，已随仓库落地，因此直接记为 implemented。任何组员可以提出新的 ADR 取代它们。
