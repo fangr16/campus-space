@@ -1,24 +1,30 @@
 # 环境
 
+> 2026-12-30 起按 [ADR-0033](../adr/proposed/2026-12-30-github-actions-delivery.md) 改用 GitHub：测试和生产两套环境都跑在组长电脑的 Docker 里，由 GitHub Actions 通过这台电脑上的自托管执行器部署。原来的华为云 ECS 方案（[ADR-0004](../adr/implemented/2026-10-25-hosting-and-pipeline.md)、[codearts-setup.md](codearts-setup.md)）没有启用，文件保留。
+
 ## 拓扑
 
 ```
-                 测试 ECS (:8080)                          生产 ECS (:8080)
-Internet ──► nginx(web 镜像) ─┬─ platform :3000     同构部署，只有 .env 与 IMAGE_TAG 不同
-                              ├─ m1-seat  :3000
-                              ├─ m2-room  :3000
-                              ├─ m3-repair:3000
-                              └─ PostgreSQL 16（schema: platform / m1 / m2 / m3）
+组长电脑（Windows + Docker Desktop）
+├─ 测试环境 campus-test  :8081 ─┐
+└─ 生产环境 campus-prod  :8080 ─┤ 每套都是：nginx(web 镜像) ─┬─ platform :3000
+                                │                              ├─ m1-seat  :3000
+                                │                              ├─ m2-room  :3000
+                                │                              ├─ m3-repair:3000
+                                │                              └─ PostgreSQL 16（schema: platform / m1 / m2 / m3）
+                                └ 两套同构，只有 .env、端口和 IMAGE_TAG 不同，数据库各自独立
 开发环境 = 本机 docker compose 起 PostgreSQL + 本机进程跑服务与 Vite
 ```
 
 | 环境 | 入口 | 数据库 | 部署方式 | 谁能发 |
 |---|---|---|---|---|
 | 开发（本机） | http://localhost:5180 | Docker `campus-space-db-1`，宿主端口 55432 | `pnpm dev` | 每人 |
-| 测试 ECS | http://<test-ip>:8080 | 容器内 `db` | 合并到 `main` 后流水线自动 `deploy.sh <sha>` | 流水线 |
-| 生产 ECS | http://<prod-ip>:8080 | 容器内 `db` | 人工审核后流水线 `deploy.sh <tag>` | 组长 / 平台负责人审核 |
+| 测试 | http://localhost:8081 | 容器 `campus-test-db-1` | 合并到 `main` 后 `Release` 自动部署，`IMAGE_TAG` = 7 位提交号 | 流水线 |
+| 生产 | http://localhost:8080 | 容器 `campus-prod-db-1` | 打 `v*` 标签后，组长在 GitHub 上批准才部署，`IMAGE_TAG` = 版本号 | 组长批准 |
 
-对外只用 IP + 非 80/443 端口，避免域名备案。
+- 执行器装在组长电脑的 `%USERPROFILE%\actions-runner`，运行 `run.cmd` 的窗口开着才会部署。它只在演示和录制时开着；PR 永远不会用到它。
+- 两套环境的配置和密钥在 `%USERPROFILE%\campus-space-envs\{test,production}\.env`，由 `deploy/scripts/init-env.sh` 生成，不进仓库。同一目录下的 `releases.log` 记录每次部署，`.current-tag` 是正在运行的版本。
+- 镜像在 `ghcr.io/fangr16/campus-space-<服务>`，随仓库公开，拉取不用登录。
 
 ## 本机开发
 
@@ -32,7 +38,7 @@ pnpm dev                      # 四个服务 + Vite(5180)
 
 单独跑：`pnpm --filter @campus/m1-seat dev`。Swagger：`http://localhost:3011/api/m1/docs`（非 production 下开启）。
 
-### 演示账号（种子，仅开发/测试环境；生产 `SEED_DEMO_USERS=false`）
+### 演示账号（种子数据）
 
 | 用户名 | 密码 | 角色 | 院系 |
 |---|---|---|---|
@@ -41,7 +47,9 @@ pnpm dev                      # 四个服务 + Vite(5180)
 | manager | Campus@2026 | room_manager, approver | CS |
 | maintainer | Campus@2026 | maintainer | — |
 
-演示账号是**可选项**：只有 `SEED_DEMO_USERS=true` 才创建（`.env.example` 默认开启，部署模板默认关闭）；生产环境开启时还必须设置 `SEED_DEMO_PASSWORD`，否则种子脚本拒绝运行。密码由 `SEED_DEMO_PASSWORD` 覆盖。
+演示账号是**可选项**：只有 `SEED_DEMO_USERS=true` 才创建（`.env.example` 默认开启，部署模板默认关闭）；生产模式下开启时还必须设置 `SEED_DEMO_PASSWORD`，否则种子脚本拒绝运行。密码由 `SEED_DEMO_PASSWORD` 覆盖。
+
+组长电脑上的测试和生产环境为了演示都开了演示账号，用户名同上，密码是 `init-env.sh` 随机生成的，只写在两个 `.env` 的 `SEED_DEMO_PASSWORD` 里。仓库是公开的，这个密码不要写进代码、文档或 PR。
 
 ### 端口
 
@@ -50,7 +58,8 @@ pnpm dev                      # 四个服务 + Vite(5180)
 | platform / m1 / m2 / m3 | 3001 / 3011 / 3012 / 3013 | `PLATFORM_PORT` 等 |
 | web (Vite) | 5180 | `WEB_PORT` |
 | PostgreSQL（宿主映射） | 55432 | `POSTGRES_PORT` |
-| compose 全栈（nginx） | 8080 | `HTTP_PORT` |
+| 生产环境 / 测试环境（nginx） | 8080 / 8081 | 各自 `.env` 的 `HTTP_PORT` |
+| 空库重放（`replay.sh`，用完即删） | 18080 | `REPLAY_PORT` |
 
 ### 已知的本机问题
 
@@ -63,4 +72,4 @@ pnpm dev                      # 四个服务 + Vite(5180)
 
 ## 环境变量
 
-以 `.env.example` 为准。生产必须替换：`POSTGRES_PASSWORD`、`JWT_SECRET`、`INTERNAL_SERVICE_TOKEN`（`openssl rand -hex 32`）。`GIT_SHA`、`GIT_TAG`、`BUILD_TIME` 由镜像构建写入，不手填。
+以 `.env.example` 为准。生产必须替换：`POSTGRES_PASSWORD`、`JWT_SECRET`、`INTERNAL_SERVICE_TOKEN`；组长电脑上的两套环境由 `init-env.sh` 随机生成。`GIT_SHA`、`GIT_TAG`、`BUILD_TIME` 由镜像构建写入，不手填。
