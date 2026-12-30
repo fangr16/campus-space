@@ -34,6 +34,8 @@ export const Permission = {
   /** Start and complete the repairs assigned to oneself. */
   M3_TICKET_WORK: "m3.ticket.work",
   M3_TICKET_READ_ALL: "m3.ticket.read_all",
+  /** Read who changed which role, permission or assignment, and when (TASK-088). */
+  AUDIT_READ: "platform.audit.read",
   /** Create roles, choose their permissions, give roles to users: administrators only. */
   ROLE_MANAGE: "platform.role.manage",
 } as const;
@@ -56,6 +58,7 @@ export const PERMISSION_LABELS: Readonly<Record<Permission, string>> = {
   [Permission.M3_TICKET_DISPATCH]: "派单",
   [Permission.M3_TICKET_WORK]: "维修处理（开始、完成）",
   [Permission.M3_TICKET_READ_ALL]: "查看全部工单",
+  [Permission.AUDIT_READ]: "查看权限变更记录",
   [Permission.ROLE_MANAGE]: "管理角色和权限（只属于系统管理员）",
 };
 
@@ -97,7 +100,11 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
       Permission.M3_TICKET_READ_ALL,
     ],
   },
-  { module: "platform", title: "公共层", permissions: [Permission.ROLE_MANAGE] },
+  {
+    module: "platform",
+    title: "公共层",
+    permissions: [Permission.AUDIT_READ, Permission.ROLE_MANAGE],
+  },
 ];
 
 /** Everything a role may be given; managing roles is left out on purpose (least privilege). */
@@ -141,6 +148,7 @@ export const DEFAULT_GRANTS: Readonly<Record<Permission, readonly Role[]>> = {
   [Permission.M3_TICKET_DISPATCH]: [Role.MAINTAINER],
   [Permission.M3_TICKET_WORK]: [Role.MAINTAINER],
   [Permission.M3_TICKET_READ_ALL]: [],
+  [Permission.AUDIT_READ]: [],
   [Permission.ROLE_MANAGE]: [],
 };
 
@@ -167,23 +175,44 @@ export const RoleDtoSchema = z.object({
   name: z.string(),
   description: z.string().nullable(),
   builtIn: z.boolean(),
+  /** What the role was given itself; inherited permissions come through `inherits`. */
   permissions: z.array(z.string()),
+  /** Roles whose permissions this one also holds, directly. */
+  inherits: z.array(z.string()),
+  /** Roles that may never be held by the same person as this one. */
+  conflictsWith: z.array(z.string()),
   /** Users holding the role, active or not; deleting the role takes it from them. */
   userCount: z.number().int().nonnegative(),
 });
 export type RoleDto = z.infer<typeof RoleDtoSchema>;
 
+/** At most this many roles a role may inherit or be in conflict with. */
+export const MAX_ROLE_LINKS = 20;
+
 const roleFields = {
   name: z.string().trim().min(1).max(20),
   description: z.string().trim().max(100).nullable(),
   permissions: uniqueList(GrantablePermissionSchema, GRANTABLE_PERMISSIONS.length),
+  /** Roles whose permissions this one also holds (RBAC1 hierarchy, TASK-088). */
+  inherits: uniqueList(RoleCodeSchema, MAX_ROLE_LINKS),
+  /** Roles that may never be held by the same person (static separation of duty, TASK-088). */
+  conflictsWith: uniqueList(RoleCodeSchema, MAX_ROLE_LINKS),
 };
 
-/** POST /api/platform/roles */
-export const CreateRoleRequestSchema = z.object({ code: RoleCodeSchema, ...roleFields });
+/** POST /api/platform/roles; a new role inherits nothing and conflicts with nothing unless told. */
+export const CreateRoleRequestSchema = z.object({
+  code: RoleCodeSchema,
+  ...roleFields,
+  inherits: roleFields.inherits.default([]),
+  conflictsWith: roleFields.conflictsWith.default([]),
+});
 export type CreateRoleRequest = z.infer<typeof CreateRoleRequestSchema>;
 
-/** PUT /api/platform/roles/:code; a built-in role keeps its name and description. */
+/**
+ * PUT /api/platform/roles/:code replaces the whole role, so every field is required: a body
+ * without `inherits` or `conflictsWith` is refused rather than read as "none", which would drop
+ * the role's separation of duty unnoticed. A built-in role keeps its name and description.
+ */
 export const UpdateRoleRequestSchema = z.object(roleFields);
 export type UpdateRoleRequest = z.infer<typeof UpdateRoleRequestSchema>;
 
@@ -242,5 +271,35 @@ export const RoleRule = {
   LAST_ADMIN: "last-admin",
   /** 400: a role code that does not exist. */
   UNKNOWN_ROLE: "unknown-role",
+  /** 409: the inheritance would go round in a circle. */
+  INHERIT_CYCLE: "role-inherit-cycle",
+  /** 400: no role may inherit the administrator role; that would hand out role management. */
+  INHERIT_ADMIN: "role-inherit-admin",
+  /** 409: one person would hold two roles in conflict, directly or by inheritance. */
+  ROLES_CONFLICT: "roles-conflict",
+  /** 409: a conflict cannot be set while someone already holds both roles; `users` names them. */
+  CONFLICT_HELD: "roles-held-together",
 } as const;
 export type RoleRule = (typeof RoleRule)[keyof typeof RoleRule];
+
+/** One change to roles, permissions or assignments (TASK-088), newest first in the list. */
+export const PermissionAuditEntrySchema = z.object({
+  id: z.string(),
+  at: z.iso.datetime(),
+  actorName: z.string(),
+  /** role.create, role.update, role.delete or user.roles. */
+  action: z.string(),
+  /** The role code or the username changed. */
+  target: z.string(),
+  /** What changed, in words: "权限：+作废违约；继承：+学生". */
+  summary: z.string(),
+});
+export type PermissionAuditEntry = z.infer<typeof PermissionAuditEntrySchema>;
+
+export const MAX_AUDIT_ENTRIES = 200;
+
+/** GET /api/platform/permission-audit?limit= */
+export const PermissionAuditQuerySchema = z.object({
+  limit: z.coerce.number().int().positive().max(MAX_AUDIT_ENTRIES).default(100),
+});
+export type PermissionAuditQuery = z.infer<typeof PermissionAuditQuerySchema>;

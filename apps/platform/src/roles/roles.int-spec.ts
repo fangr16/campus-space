@@ -73,6 +73,10 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  // The change log is only ever added to by the service; this file removes what it wrote.
+  await prisma.permissionAudit.deleteMany({
+    where: { OR: [{ target: { startsWith: "rl_" } }, { target: { startsWith: PREFIX } }] },
+  });
   await prisma.user.deleteMany({ where: { username: { startsWith: PREFIX } } });
   await prisma.role.deleteMany({ where: { code: { startsWith: "rl_" } } });
   await prisma.role.deleteMany({ where: { code: { in: createdRoles } } });
@@ -119,6 +123,8 @@ describe("role management (REQ-M1-01, TASK-040)", () => {
         name: "馆员",
         description: "图书馆的老师",
         permissions: [Permission.M1_ROOM_MANAGE, Permission.M1_VIOLATION_VOID],
+        inherits: [],
+        conflictsWith: [],
       })
       .expect(200);
     expect(await permissionsOf(holder.id)).toEqual([
@@ -158,7 +164,13 @@ describe("role management (REQ-M1-01, TASK-040)", () => {
     await request(server())
       .put("/api/platform/roles/rl_dorm")
       .set("Authorization", asAdmin())
-      .send({ name: "宿管", description: null, permissions: [Permission.ROLE_MANAGE] })
+      .send({
+        name: "宿管",
+        description: null,
+        permissions: [Permission.ROLE_MANAGE],
+        inherits: [],
+        conflictsWith: [],
+      })
       .expect(400);
     // The holder may not manage roles either: that permission belongs to administrators only.
     await request(server())
@@ -173,10 +185,12 @@ describe("role management (REQ-M1-01, TASK-040)", () => {
         [method](`/api/platform/roles/${code}`)
         .set("Authorization", asAdmin())
         .send(body);
+    const none = { inherits: [], conflictsWith: [] };
     const renamed = await send("put", Role.ROOM_MANAGER, {
       name: "改名",
       description: null,
       permissions: [],
+      ...none,
     }).expect(400);
     expect(renamed.body.error.details.rule).toBe(RoleRule.BUILT_IN);
     const manager = await prisma.role.findUniqueOrThrow({ where: { code: Role.ROOM_MANAGER } });
@@ -184,6 +198,7 @@ describe("role management (REQ-M1-01, TASK-040)", () => {
       name: manager.name,
       description: manager.description,
       permissions: [Permission.M1_STATS_READ],
+      ...none,
     }).expect(200);
     const deleted = await send("delete", Role.ROOM_MANAGER).expect(400);
     expect(deleted.body.error.details.rule).toBe(RoleRule.BUILT_IN);
@@ -191,6 +206,7 @@ describe("role management (REQ-M1-01, TASK-040)", () => {
       name: Role.ADMIN,
       description: null,
       permissions: [],
+      ...none,
     }).expect(400);
     expect(admin.body.error.details.rule).toBe(RoleRule.ADMIN_FIXED);
     expect(await permissionsOf(adminId)).toEqual(expect.arrayContaining(Object.values(Permission)));
@@ -290,5 +306,189 @@ describe("role management (REQ-M1-01, TASK-040)", () => {
         skipDuplicates: true,
       });
     }
+  });
+});
+
+describe("role inheritance, conflicts and the change log (REQ-X-07, TASK-088)", () => {
+  const createRole = (body: Record<string, unknown>) =>
+    request(server()).post("/api/platform/roles").set("Authorization", asAdmin()).send(body);
+  const updateRole = (code: string, body: Record<string, unknown>) =>
+    request(server()).put(`/api/platform/roles/${code}`).set("Authorization", asAdmin()).send(body);
+  const assign = (id: string, roles: string[]) =>
+    request(server())
+      .put(`/api/platform/users/${id}/roles`)
+      .set("Authorization", asAdmin())
+      .send({ roles });
+  const roleOf = async (code: string) =>
+    (
+      (await request(server()).get("/api/platform/roles").set("Authorization", asAdmin())).body
+        .data as { code: string; inherits: string[]; conflictsWith: string[] }[]
+    ).find((r) => r.code === code);
+
+  it("gives a role what the roles it inherits hold, however far down, and refuses circles", async () => {
+    const base = { description: null, permissions: [], inherits: [], conflictsWith: [] };
+    await createRole({
+      ...base,
+      code: "rl_base",
+      name: "基础",
+      permissions: [Permission.M1_VIOLATION_READ],
+    }).expect(201);
+    await createRole({
+      ...base,
+      code: "rl_mid",
+      name: "中间",
+      permissions: [Permission.M1_STATS_READ],
+      inherits: ["rl_base"],
+    }).expect(201);
+    await createRole({ ...base, code: "rl_top", name: "上层", inherits: ["rl_mid"] }).expect(201);
+    const holder = await user("top", ["rl_top"]);
+    expect(await permissionsOf(holder.id)).toEqual([
+      Permission.M1_STATS_READ,
+      Permission.M1_VIOLATION_READ,
+    ]);
+    expect(await roleOf("rl_top")).toMatchObject({ inherits: ["rl_mid"], conflictsWith: [] });
+
+    const circle = await updateRole("rl_base", { ...base, name: "基础", inherits: ["rl_top"] });
+    expect(circle.status).toBe(409);
+    expect(circle.body.error.details).toMatchObject({ rule: RoleRule.INHERIT_CYCLE });
+    const admin = await createRole({ ...base, code: "rl_boss", name: "老板", inherits: ["admin"] });
+    expect(admin.status).toBe(400);
+    expect(admin.body.error.details.rule).toBe(RoleRule.INHERIT_ADMIN);
+    const ghost = await createRole({
+      ...base,
+      code: "rl_ghost",
+      name: "幽灵",
+      inherits: ["rl_no"],
+    });
+    expect(ghost.body.error.details).toMatchObject({
+      rule: RoleRule.UNKNOWN_ROLE,
+      codes: ["rl_no"],
+    });
+    // A refused change leaves nothing behind.
+    expect(await prisma.role.count({ where: { code: { in: ["rl_boss", "rl_ghost"] } } })).toBe(0);
+
+    await updateRole("rl_mid", {
+      ...base,
+      name: "中间",
+      permissions: [Permission.M1_STATS_READ],
+    }).expect(200);
+    expect(await permissionsOf(holder.id)).toEqual([Permission.M1_STATS_READ]);
+
+    // A change that leaves out inheritance is refused, not read as "inherit nothing".
+    await updateRole("rl_top", { name: "上层", description: null, permissions: [] }).expect(400);
+    expect((await roleOf("rl_top"))?.inherits).toEqual(["rl_mid"]);
+  });
+
+  it("never lets one person hold two roles in conflict, directly or by inheritance", async () => {
+    const base = { description: null, permissions: [], inherits: [], conflictsWith: [] };
+    await createRole({ ...base, code: "rl_maker", name: "申请人" }).expect(201);
+    await createRole({
+      ...base,
+      code: "rl_checker",
+      name: "审批人",
+      permissions: [Permission.M2_BOOKING_APPROVE],
+      conflictsWith: ["rl_maker"],
+    }).expect(201);
+    // A conflict shows on both roles.
+    expect((await roleOf("rl_maker"))?.conflictsWith).toEqual(["rl_checker"]);
+    await createRole({ ...base, code: "rl_senior", name: "高级审批", inherits: ["rl_checker"] });
+
+    const person = await user("maker", [Role.STUDENT]);
+    for (const roles of [
+      ["rl_maker", "rl_checker"],
+      ["rl_maker", "rl_senior"],
+    ]) {
+      const refused = await assign(person.id, roles);
+      expect(refused.status).toBe(409);
+      expect(refused.body.error.details.rule).toBe(RoleRule.ROLES_CONFLICT);
+    }
+    await assign(person.id, ["rl_maker"]).expect(200);
+
+    // A role may not carry both sides itself.
+    const both = await createRole({
+      ...base,
+      code: "rl_both",
+      name: "两头",
+      inherits: ["rl_maker", "rl_checker"],
+    });
+    expect(both.body.error.details.rule).toBe(RoleRule.ROLES_CONFLICT);
+
+    // Nor may a conflict, or an inheritance, be set while someone already holds both sides.
+    await createRole({ ...base, code: "rl_side", name: "旁支" }).expect(201);
+    await assign(person.id, ["rl_maker", "rl_side"]).expect(200);
+    for (const change of [{ conflictsWith: ["rl_maker"] }, { inherits: ["rl_checker"] }]) {
+      const refused = await updateRole("rl_side", { ...base, name: "旁支", ...change });
+      expect(refused.status).toBe(409);
+      expect(refused.body.error.details).toMatchObject({
+        rule: RoleRule.CONFLICT_HELD,
+        users: [`${PREFIX}maker`],
+      });
+    }
+    expect(await roleOf("rl_side")).toMatchObject({ inherits: [], conflictsWith: [] });
+  });
+
+  it("logs who changed what, and shows it only to holders of the change-log permission", async () => {
+    const log = await request(server())
+      .get("/api/platform/permission-audit?limit=200")
+      .set("Authorization", asAdmin())
+      .expect(200);
+    const entries = log.body.data as {
+      action: string;
+      target: string;
+      summary: string;
+      actorName: string;
+    }[];
+    const created = entries.find((e) => e.action === "role.create" && e.target === "rl_checker");
+    expect(created).toMatchObject({
+      actorName: adminId,
+      summary: expect.stringContaining("互斥：申请人"),
+    });
+    // Newest first: the person was given 申请人, then 旁支 as well.
+    const assigned = entries
+      .filter((e) => e.action === "user.roles" && e.target === `${PREFIX}maker`)
+      .map((e) => e.summary);
+    expect(assigned).toHaveLength(2);
+    expect(assigned[0]).toBe("角色：+旁支");
+    expect(assigned[1]).toMatch(/^角色：\+申请人 −/);
+    // Refused changes are not logged.
+    expect(entries.some((e) => ["rl_both", "rl_boss", "rl_ghost"].includes(e.target))).toBe(false);
+
+    await request(server())
+      .get("/api/platform/permission-audit")
+      .set("Authorization", `Bearer ${tokenFor(studentId, [Role.STUDENT])}`)
+      .expect(403);
+    await createRole({
+      code: "rl_auditor",
+      name: "审计员",
+      description: null,
+      permissions: [Permission.AUDIT_READ],
+    }).expect(201);
+    const auditor = await user("auditor", ["rl_auditor"]);
+    await request(server())
+      .get("/api/platform/permission-audit")
+      .set("Authorization", `Bearer ${tokenFor(auditor.id, ["rl_auditor"])}`)
+      .expect(200);
+    await request(server())
+      .get("/api/platform/permission-audit?limit=500")
+      .set("Authorization", asAdmin())
+      .expect(400);
+
+    // Deleting a role says which roles stop inheriting it and which conflicts end.
+    for (const code of ["rl_mid", "rl_maker"]) {
+      await request(server())
+        .delete(`/api/platform/roles/${code}`)
+        .set("Authorization", asAdmin())
+        .expect(200);
+    }
+    const after = (
+      await request(server())
+        .get("/api/platform/permission-audit")
+        .set("Authorization", asAdmin())
+        .expect(200)
+    ).body.data as { action: string; target: string; summary: string }[];
+    const deleted = (code: string) =>
+      after.find((e) => e.action === "role.delete" && e.target === code)?.summary;
+    expect(deleted("rl_mid")).toBe("删除角色「中间」；上层不再继承它的权限");
+    expect(deleted("rl_maker")).toBe("删除角色「申请人」，从 1 人身上去掉；与审批人的互斥解除");
   });
 });
