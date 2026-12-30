@@ -1,3 +1,4 @@
+# 未启用（2026-12-30）：实际流水线是 .github/workflows（ADR-0033）。按组长要求保留，作为原方案记录。
 # CodeArts Build 代码化构建（version 2.0）。在控制台新建“编译构建任务”时选择“使用代码仓库中的 YAML”，
 # 指向本文件。所有逻辑都在 scripts/ci.sh 与 deploy/scripts/build-images.sh 里，这里只是调用。
 # 需要在构建任务的“参数设置”里提供（或由流水线传入）：

@@ -1,6 +1,6 @@
 # 合并请求模板
 
-> 在 CodeArts Repo 新建合并请求时把下面内容粘贴为描述（控制台若支持 MR 模板则配置为默认模板）。三段都必填。
+> 在 GitHub 新建 PR 时把下面内容粘贴为描述。三段都必填。
 
 ```markdown
 ## Motivation

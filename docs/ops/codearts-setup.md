@@ -1,5 +1,7 @@
 # CodeArts 接入步骤
 
+> **未启用（2026-12-30）。** 组长决定改用 GitHub Actions 和组长电脑上的执行器，见 [ADR-0033](../adr/proposed/2026-12-30-github-actions-delivery.md)；现在实际用的做法见 [release.md](release.md)。本文件和 `build.yml`、`.codearts/pipeline.yml` 按组长要求保留（"华为云那套不用删"），作为原方案的记录，下面的步骤都没有做过。
+
 > 依据 [ADR-0004](../adr/implemented/2026-10-25-hosting-and-pipeline.md)。控制台操作无法脚本化，这里逐步记录；每一步完成后在本文件勾选并把截图放到 `docs/ops/evidence/`（作为"基础设施脚本化"之外部分的证据）。页面名称以 2026-10 的华为云控制台为准，变动时更新。
 
 ## 0. 前置

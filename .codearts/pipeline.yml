@@ -1,3 +1,4 @@
+# 未启用（2026-12-30）：实际流水线是 .github/workflows（ADR-0033）。按组长要求保留，作为原方案记录。
 # CodeArts Pipeline YAML 流水线模板（“新建流水线 › 已有 yaml 文件”指向本文件）。
 # 阶段：构建 → 部署测试环境 → 人工审核 → 部署生产环境。jobId 是控制台里对应任务详情页 URL 末尾的
 # 32 位 id，接入时回填（见 docs/ops/codearts-setup.md）。触发设置在控制台勾选“合并请求事件”与
