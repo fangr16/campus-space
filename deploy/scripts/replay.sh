@@ -4,12 +4,14 @@
 # and removes everything again. GitHub Actions runs it on every pull request (images.yml).
 #   bash deploy/scripts/replay.sh             # build, replay, clean up
 #   SKIP_BUILD=1 bash deploy/scripts/replay.sh   # reuse images already tagged local/...:<short sha>
+#   REGISTRY=ghcr.io/owner IMAGE_TAG=v0.1.0 SKIP_BUILD=1 bash deploy/scripts/replay.sh
+#                                                # replay images built for a registry, before pushing
 # Needs Docker with compose and a free port REPLAY_PORT (default 18080). Exits non-zero, after
 # printing the container logs, when any step fails.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
-export REGISTRY=local
+export REGISTRY="${REGISTRY:-local}"
 export IMAGE_TAG="${IMAGE_TAG:-$(git rev-parse --short HEAD)}"
 PORT="${REPLAY_PORT:-18080}"
 PROJECT="campus-replay"

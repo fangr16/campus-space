@@ -1,12 +1,11 @@
 # Builds the five container images and replays them on an empty database (ADR-0033, TASK-061):
 # migrations, seeds, health, /version and a demo sign-in must all pass before an image is trusted.
-# GitHub-hosted runners only, like ci.yml; the logic lives in deploy/scripts/replay.sh.
+# GitHub-hosted runners only, like ci.yml; the logic lives in deploy/scripts/replay.sh. Pushes to
+# main replay the same way inside release.yml, right before the images are published.
 name: Images
 
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +13,7 @@ permissions:
 
 concurrency:
   group: images-${{ github.event.pull_request.number || github.ref }}
-  # A newer push to a pull request replaces the older replay; every run on main is kept.
+  # A newer push to a pull request replaces the older replay; manual runs are kept.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
