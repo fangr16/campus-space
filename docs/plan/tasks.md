@@ -45,7 +45,7 @@
 | TASK-016 | M1 自习室列表分页；"我的预约"加载更早的记录 | REQ-M1-07 | 组长 | — | 完成（PR #20） |
 | TASK-045 | 前端令牌改为 httpOnly Cookie，去掉 localStorage | REQ-D1-02 | 平台 | TASK-044 | 待领 |
 | TASK-060 | 每次 Review 前跑 Stryker 并更新 `mutation-log.md` | — | 质量 | — | 待领 |
-| TASK-061 | 空库一键重放演练并记录 | — | 质量 | TASK-050 | 待领 |
+| TASK-061 | 空库一键重放：`deploy/scripts/replay.sh` 用本次构建的 5 个镜像在空库上起整套服务，跑冒烟检查并用演示账号登录；GitHub Actions 每个 PR 自动跑一次（ADR-0033） | — | 组长 | TASK-050 | 评审中 |
 | TASK-070 | 第一次 Review 材料 | — | 组长 | — | 待领 |
 | TASK-071 | 需求改为每条一个文件：写法说明、自动检查、生成总表的命令、AI 记需求的规则、ADR-0018 | — | 组长 | — | 完成（PR #20） |
 | TASK-072 | 把 M1 现有需求换成新格式：存一份任务书原文，补上组长提需求时的原话，包括 M1 参与的跨模块需求 | REQ-M1-01 至 REQ-M1-11 | 组长 | TASK-071 | 完成（PR #20） |
