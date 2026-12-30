@@ -7,7 +7,8 @@
 # one release (expand/contract). See docs/ops/release.md.
 set -euo pipefail
 
-APP_DIR="${APP_DIR:-/opt/campus-space}"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+export APP_DIR="${APP_DIR:-/opt/campus-space}"
 cd "${APP_DIR}"
 current="$(cat .current-tag 2>/dev/null || echo none)"
 
@@ -21,4 +22,4 @@ fi
 
 echo "rolling back from ${current} to ${TARGET}"
 echo "$(date -u +%FT%TZ) ${TARGET} rollback-from-${current}" >> releases.log
-"$(dirname "$0")/deploy.sh" "${TARGET}"
+bash "${SCRIPT_DIR}/deploy.sh" "${TARGET}"
