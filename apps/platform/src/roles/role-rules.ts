@@ -20,18 +20,16 @@ export function closureOf(roles: Iterable<string>, inherits: Inherits): Set<stri
   return seen;
 }
 
-/** The first role that would inherit itself if `role` inherited `juniors`, or null. */
+/**
+ * The first of `juniors` that already leads back to `role`, or null. What `role` inherits now
+ * does not matter: a circle must reach `role` before it could follow `role`'s own links.
+ */
 export function cycleThrough(
   role: string,
   juniors: readonly string[],
   inherits: Inherits,
 ): string | null {
-  const next = new Map(inherits);
-  next.set(role, juniors);
-  for (const junior of juniors) {
-    if (closureOf([junior], next).has(role)) return junior;
-  }
-  return null;
+  return juniors.find((junior) => closureOf([junior], inherits).has(role)) ?? null;
 }
 
 /** A conflict between two roles, the pair in alphabetical order. */

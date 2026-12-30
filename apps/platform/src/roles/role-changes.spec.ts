@@ -34,6 +34,9 @@ describe("change log summaries (TASK-088)", () => {
     expect(
       describeCreate({ ...draft, permissions: [], inherits: [], conflictsWith: [] }, names),
     ).toBe("新建角色「馆员」；权限：无");
+    expect(
+      describeCreate({ ...draft, inherits: ["student", "approver"], conflictsWith: [] }, names),
+    ).toBe("新建角色「馆员」；权限：作废违约；继承：学生、审批人");
   });
 
   it("lists only what an update changed, never the permissions nobody may grant", () => {
@@ -51,8 +54,9 @@ describe("change log summaries (TASK-088)", () => {
         names,
       ),
     ).toBe("名称：馆员 → 图书馆员；说明已改");
-    const same = { ...draft, permissions: ["m1.room.manage"], inherits: [] };
-    expect(describeUpdate(before, same, names)).toBe("没有变化");
+    const kept = { ...draft, permissions: ["m1.room.manage"], inherits: [] };
+    expect(describeUpdate(before, { ...kept, conflictsWith: [] }, names)).toBe("互斥：−审批人");
+    expect(describeUpdate(before, kept, names)).toBe("没有变化");
   });
 
   it("writes a change of someone's roles as added and removed, a gone role by its code", () => {
@@ -68,6 +72,9 @@ describe("deleting a role in the log", () => {
     const deleted = { ...before, userCount: 2, conflictsWith: ["approver"] };
     expect(describeDelete(deleted, ["student"], names)).toBe(
       "删除角色「馆员」，从 2 人身上去掉；学生不再继承它的权限；与审批人的互斥解除",
+    );
+    expect(describeDelete({ ...deleted, conflictsWith: ["approver", "student"] }, [], names)).toBe(
+      "删除角色「馆员」，从 2 人身上去掉；与审批人、学生的互斥解除",
     );
     expect(describeDelete({ ...before, userCount: 0, conflictsWith: [] }, [], names)).toBe(
       "删除角色「馆员」",

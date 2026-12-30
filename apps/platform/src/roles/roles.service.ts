@@ -108,13 +108,6 @@ export class RolesService {
           codes: [],
         });
       }
-      if (error instanceof UnknownRolesError) {
-        throw new BadRequestException({
-          message: "unknown roles",
-          rule: RoleRule.UNKNOWN_ROLE,
-          codes: error.codes,
-        });
-      }
       if (error instanceof LastAdminError) {
         throw new ConflictException({
           message: "the system needs at least one active administrator",
