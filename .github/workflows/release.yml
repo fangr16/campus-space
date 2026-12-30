@@ -1,0 +1,47 @@
+# Release pipeline (ADR-0033, TASK-051). Runs only for code already on main, for version tags and
+# for manual runs by people with write access, never for pull requests.
+#   push to main -> images tagged with the short commit sha
+#   tag v*       -> images tagged with the version
+# Each run builds the five images, replays them on an empty database and pushes them to ghcr.io
+# only when the replay passes (deploy/scripts/publish.sh). The deploy jobs come in a later step.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: build, replay, push images
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      image-tag: ${{ steps.names.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image names
+        id: names
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then tag="${GITHUB_REF_NAME}"; else tag="${GITHUB_SHA::7}"; fi
+          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+          echo "registry=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "${GITHUB_OUTPUT}"
+      - name: Log in to ghcr.io
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "${TOKEN}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+      - name: deploy/scripts/publish.sh
+        env:
+          REGISTRY: ${{ steps.names.outputs.registry }}
+          IMAGE_TAG: ${{ steps.names.outputs.tag }}
+          IMAGE_SOURCE: ${{ github.server_url }}/${{ github.repository }}
+        run: bash deploy/scripts/publish.sh
